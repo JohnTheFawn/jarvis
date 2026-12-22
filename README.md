@@ -4,7 +4,7 @@ Jarvis is a local Node.js server for personal utilities. It saves YouTube bookma
 
 | Feature | What works today |
 | --- | --- |
-| YouTube bookmarks | Save video metadata, reject duplicates and list bookmarks as JSON. The browser userscript lives outside this repository. |
+| YouTube bookmarks | Save video metadata with the [browser widget](modules/youtube/quick-bookmark.user.js), reject duplicates and list bookmarks as JSON. |
 | Scheduler | Run cron jobs across workers with leases, retries, timeouts and execution history. The included Gibson check is a simulation. |
 | Database | Apply versioned SQL migrations and query PostgreSQL. |
 
@@ -104,6 +104,14 @@ Startup applies pending migrations, registers missing jobs and starts the API an
 - **`ECONNREFUSED` on port 5432** usually means PostgreSQL is stopped or listening on another port. Check `Get-Service *postgres*` and compare the server port with `PGPORT`.
 - **Password authentication failed** means the server rejected the login. Check the role and password with `psql -h 127.0.0.1 -U jarvis -d jarvis -W`. Existing shell environment variables take precedence over `.env`.
 
+## Install the YouTube widget
+
+1. Open [quick-bookmark.user.js](modules/youtube/quick-bookmark.user.js) and copy the entire file, including the userscript header.
+2. In your userscript manager, replace the contents of **YouTube Quick Bookmark** or create a new script if you don't have one. Save and enable a single copy.
+3. Start Jarvis and reload a YouTube watch page. Click **Video** or **Audio** in the bottom left to save that profile. Allow access to `127.0.0.1` if prompted.
+
+**Saved** confirms the bookmark. **Exists** means Jarvis kept the original profile. Hover over **Failed** for details. The widget saves one video even when watching a playlist. Saving a profile does not start a download.
+
 ## Try the bookmark API
 
 With Jarvis running, open a second PowerShell window. This example saves a fictional video in your configured database.
@@ -128,9 +136,7 @@ Invoke-RestMethod 'http://127.0.0.1:3000/youtube/bookmarks' | ConvertTo-Json -De
 | `POST /youtube/bookmark` | Requires `video_id`, `url`, `title`, `bookmarked_at` and `download_profile`. Returns 201 on creation, 400 for invalid input or 409 for an existing video ID. Duplicates leave the original record untouched. |
 | `GET /youtube/bookmarks` | Returns all bookmarks as an array, including download status and timestamps. |
 
-The external userscript should send JSON using `GM_xmlhttpRequest` with `@connect 127.0.0.1` and the POST URL above. Use snake_case fields and include a UTC offset or `Z` on timestamps. Jarvis normalizes timestamps to UTC. See the [YouTube notes](context/modules/youtube.md) for optional fields.
-
-Choose `audio` or `video` in the widget for each bookmark. Send a single video URL without a playlist in `url`. The optional `original_url` and `playlist_id` can preserve playlist context. Saving a profile does not start a download.
+Set `download_profile` to `audio` or `video`. Send a single video URL without a playlist in `url`. Use snake_case fields and include a UTC offset or `Z` on timestamps. Jarvis normalizes timestamps to UTC. See the [YouTube notes](context/modules/youtube.md) for optional fields.
 
 ## Scheduler
 

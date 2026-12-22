@@ -1,6 +1,6 @@
 # YouTube bookmarks
 
-The external browser userscript sends JSON with `GM_xmlhttpRequest` to `http://127.0.0.1:3000/youtube/bookmark`. The user maintains the widget separately. It must send snake_case properties.
+The [browser userscript](../../modules/youtube/quick-bookmark.user.js) sends snake_case JSON with `GM_xmlhttpRequest` to `http://127.0.0.1:3000/youtube/bookmark`. Keep the script in sync with the API and bump its version when changing it. The installed browser copy must be updated separately.
 
 ## POST /youtube/bookmark
 
