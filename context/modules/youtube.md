@@ -9,13 +9,16 @@ Minimal example using synthetic data
 ```json
 {
   "video_id": "ZeroCool404",
+  "download_profile": "audio",
   "url": "https://www.youtube.com/watch?v=ZeroCool404",
   "title": "Zero Cool Bakes Cookies, Clears Cache, Loses Entire Batch",
   "bookmarked_at": "1995-09-15T13:37:00-04:00"
 }
 ```
 
-The four fields above are required. Optional fields include `original_url`, `description`, `upload_date`, `channel`, `thumbnail`, `duration` in seconds, `tags`, `category` and `playlist_id`. See [models.js](../../modules/youtube/models.js) for the exact schema.
+The five fields above are required. Optional fields include `original_url`, `description`, `upload_date`, `channel`, `thumbnail`, `duration` in seconds, `tags`, `category` and `playlist_id`. See [models.js](../../modules/youtube/models.js) for the exact schema.
+
+The widget selects `audio` or `video` for a single video URL. Keep playlist context in metadata only. Each video ID has one profile, even if resubmitted with a different choice. Earlier bookmarks were assigned `video`. [config.js](../../modules/youtube/config.js) resolves `Music` and `Videos` under the local `YOUTUBE_DOWNLOAD_PATH` without writing files.
 
 | Status | Meaning |
 | --- | --- |

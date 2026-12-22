@@ -82,6 +82,7 @@ Set `PGPASSWORD` to the **jarvis role password** from step 3. Quote values conta
 | `PGHOST` / `PGPORT` | `127.0.0.1` / `5432` | PostgreSQL address |
 | `PGDATABASE` / `PGUSER` | `jarvis` / `jarvis` | Database and login role |
 | `PGPASSWORD` | Empty | Set locally |
+| `YOUTUBE_DOWNLOAD_PATH` | Set in `.env` | Base folder for future downloads. Audio maps to `Music` and video to `Videos`. |
 | `SCHEDULER_POLL_INTERVAL_SECONDS` | `60` | Poll frequency and maximum lookahead |
 | `SCHEDULER_MAX_CONCURRENCY` | `3` | Simultaneous jobs per worker |
 | `SCHEDULER_TIMEZONE` | `America/New_York` | Default timezone for newly registered jobs |
@@ -110,6 +111,7 @@ With Jarvis running, open a second PowerShell window. This example saves a ficti
 ```powershell
 $bookmark = @{
   video_id = 'ZeroCool404'
+  download_profile = 'audio'
   url = 'https://www.youtube.com/watch?v=ZeroCool404'
   title = 'Zero Cool Bakes Cookies, Clears Cache, Loses Entire Batch'
   bookmarked_at = '1995-09-15T13:37:00-04:00'
@@ -123,10 +125,12 @@ Invoke-RestMethod 'http://127.0.0.1:3000/youtube/bookmarks' | ConvertTo-Json -De
 
 | Endpoint | Behavior |
 | --- | --- |
-| `POST /youtube/bookmark` | Requires `video_id`, `url`, `title` and `bookmarked_at`. Returns 201 on creation, 400 for invalid input or 409 for an existing video ID. Duplicates leave the original record untouched. |
+| `POST /youtube/bookmark` | Requires `video_id`, `url`, `title`, `bookmarked_at` and `download_profile`. Returns 201 on creation, 400 for invalid input or 409 for an existing video ID. Duplicates leave the original record untouched. |
 | `GET /youtube/bookmarks` | Returns all bookmarks as an array, including download status and timestamps. |
 
 The external userscript should send JSON using `GM_xmlhttpRequest` with `@connect 127.0.0.1` and the POST URL above. Use snake_case fields and include a UTC offset or `Z` on timestamps. Jarvis normalizes timestamps to UTC. See the [YouTube notes](context/modules/youtube.md) for optional fields.
+
+Choose `audio` or `video` in the widget for each bookmark. Send a single video URL without a playlist in `url`. The optional `original_url` and `playlist_id` can preserve playlist context. Saving a profile does not start a download.
 
 ## Scheduler
 

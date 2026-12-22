@@ -2,6 +2,8 @@ const { z } = require('zod');
 
 const { UtcDateTime, Timestamps } = require('../../models/common');
 
+const DownloadProfile = z.enum(['audio', 'video']);
+
 const YouTubeChannel = z.object({
   name: z.string().nullish(),
   id: z.string().nullish(),
@@ -10,7 +12,11 @@ const YouTubeChannel = z.object({
 
 const YouTubeBookmark = z.object({
   video_id: z.string().trim().min(1),
-  url: z.url(),
+  download_profile: DownloadProfile,
+  url: z.url().refine(value => {
+    const url = URL.parse(value);
+    return url && url.pathname !== '/playlist' && !url.searchParams.has('list');
+  }, 'Use a single video URL without playlist parameters'),
   original_url: z.url().nullish(),
   title: z.string().trim().min(1),
   description: z.string().nullish(),
@@ -35,6 +41,7 @@ const YouTubeBookmarkResponse = YouTubeBookmark.extend({
 const YouTubeBookmarksResponse = z.array(YouTubeBookmarkResponse);
 
 module.exports = {
+  DownloadProfile,
   YouTubeBookmark,
   YouTubeChannel,
   YouTubeBookmarkResponse,

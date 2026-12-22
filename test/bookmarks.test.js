@@ -8,13 +8,22 @@ const { randomUUID } = require('node:crypto');
 const db = require('../database');
 const migrate = require('../database/migrate');
 const { YouTubeBookmark } = require('../modules/youtube/models');
+const { downloadDirectory } = require('../modules/youtube/config');
 
 const bookmark = {
   video_id: 'ZeroCool404', title: 'Zero Cool Bakes Cookies, Clears Cache, Loses Entire Batch',
   url: 'https://www.youtube.com/watch?v=ZeroCool404',
+  download_profile: 'audio',
   channel: { name: 'Hack the Pantry' }, tags: ['cookies', 'Zero Cool'],
   upload_date: '1995-09-15T06:37:00-07:00', bookmarked_at: '1995-09-15T17:37:00.133Z',
 };
+
+test('download profiles resolve under the configured root without creating folders', () => {
+  const root = path.resolve('Hack the Pantry');
+  assert.equal(downloadDirectory('audio', root), path.join(root, 'Music'));
+  assert.equal(downloadDirectory('video', root), path.join(root, 'Videos'));
+  assert.throws(() => downloadDirectory('playlist', root));
+});
 
 test('widget timestamps normalize to UTC and require an offset', () => {
   assert.equal(YouTubeBookmark.parse(bookmark).upload_date, '1995-09-15T13:37:00.000Z');
@@ -51,6 +60,11 @@ test('PostgreSQL bookmark API and migrations', async t => {
       title: bookmark.title, url: bookmark.url,
     });
     assert.equal(legacy.status, 400);
+    for (const download_profile of [undefined, null, 'playlist']) {
+      assert.equal((await post({ ...bookmark, download_profile })).status, 400);
+    }
+    assert.equal((await post({ ...bookmark, url: 'https://www.youtube.com/playlist?list=Gibson' })).status, 400);
+    assert.equal((await post({ ...bookmark, url: 'invalid' })).status, 400);
     for (const upload_date of ['1995-02-30T12:00:00Z', '1995-09-15T12:00:00']) {
       assert.equal((await post({ ...bookmark, upload_date })).status, 400);
     }
@@ -69,12 +83,13 @@ test('PostgreSQL bookmark API and migrations', async t => {
     assert.equal(row.upload_date, '1995-09-15T13:37:00.000Z');
     assert.equal(row.bookmarked_at, bookmark.bookmarked_at);
     assert.equal(row.download_status, 'pending');
+    assert.equal(row.download_profile, 'audio');
     assert.equal(row.downloaded_at, null);
     assert.equal(row.channel_name, bookmark.channel.name);
     assert.deepEqual(row.tags, bookmark.tags);
     await db.query("UPDATE youtube_bookmarks SET download_status = 'completed'");
     const before = await read();
-    const duplicate = await post({ ...bookmark, title: 'Crash Override Claims It Was His Recipe' });
+    const duplicate = await post({ ...bookmark, download_profile: 'video', title: 'Crash Override Claims It Was His Recipe' });
     assert.equal(duplicate.status, 409);
     assert.equal((await duplicate.json()).error, 'BOOKMARK_ALREADY_EXISTS');
     assert.deepEqual(await read(), before);
@@ -84,6 +99,7 @@ test('PostgreSQL bookmark API and migrations', async t => {
     assert.deepEqual(await invalidResponse.json(), { error: 'INTERNAL_SERVER_ERROR' });
     await db.query('UPDATE youtube_bookmarks SET duration = NULL');
     const second = {
+      download_profile: 'video',
       video_id: 'AcidBurn404', title: 'Acid Burn Explains Why the Toaster Needs a Firewall',
       url: 'https://www.youtube.com/watch?v=AcidBurn404',
       bookmarked_at: '1995-12-01T13:37:00-05:00', playlist_id: 'HackThePantry',
@@ -92,6 +108,7 @@ test('PostgreSQL bookmark API and migrations', async t => {
     const saved = (await list()).find(item => item.video_id === second.video_id);
     assert.equal(saved.bookmarked_at, '1995-12-01T18:37:00.000Z');
     assert.equal(saved.playlist_id, second.playlist_id);
+    assert.equal(saved.download_profile, 'video');
     assert.equal(saved.channel, null);
     assert.equal(saved.tags, null);
 
