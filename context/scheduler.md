@@ -10,6 +10,8 @@
 
 All commands above apply pending migrations. The Gibson job is a simulation. It logs a message and returns fictional data every minute while enabled. It makes no external requests. History is retained until removed.
 
+The [YouTube job](modules/youtube.md#download-recovery) makes real downloads. Use server-only mode for bookmark testing. Task handlers receive a lease token and an abort signal along with the job name and schedule time. Stop child processes on abort. The scheduler gives handlers up to five seconds to clean up before terminating the worker thread.
+
 ## Configuration
 
 Set these in the local `.env` and restart the worker to pick up changes.

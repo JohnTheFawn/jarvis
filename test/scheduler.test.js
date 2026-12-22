@@ -53,7 +53,7 @@ test('scheduler coordination in PostgreSQL', async t => {
     await register(db, 'America/New_York');
     assert.equal((await job()).enabled, false);
     assert.equal(await claim(name, 'Cereal Killer', true), null);
-    await db.query('UPDATE scheduled_jobs SET enabled = TRUE');
+    await db.query('UPDATE scheduled_jobs SET enabled = TRUE WHERE name = $1', [name]);
   });
 
   await t.test('competing workers claim one overdue run without replaying the backlog', async () => {
@@ -75,7 +75,7 @@ test('scheduler coordination in PostgreSQL', async t => {
   await t.test('expired leases fence stale workers and record interruptions', async () => {
     await due();
     const old = await claim(name, 'Crash');
-    await db.query("UPDATE scheduled_jobs SET locked_until = NOW() - INTERVAL '1 minute'");
+    await db.query("UPDATE scheduled_jobs SET locked_until = NOW() - INTERVAL '1 minute' WHERE name = $1", [name]);
     const replacement = await claim(name, 'Burn');
     assert.equal(await renew(old), false);
     assert.equal(await finish(old, 'completed'), null);

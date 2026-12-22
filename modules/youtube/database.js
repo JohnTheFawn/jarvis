@@ -21,7 +21,7 @@ async function saveBookmark(bookmark) {
 
 async function getBookmarks() {
   const { rows } = await db.query('SELECT * FROM youtube_bookmarks');
-  return rows.map(({ channel_name, channel_id, channel_url, ...bookmark }) => ({
+  return rows.map(({ channel_name, channel_id, channel_url, download_token, ...bookmark }) => ({
     ...bookmark,
     channel: channel_name == null && channel_id == null && channel_url == null
       ? null

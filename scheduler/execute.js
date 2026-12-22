@@ -6,7 +6,10 @@ const log = createLogger('Scheduler', 'green');
 // A separate thread keeps CPU-bound handlers from blocking polls or heartbeats.
 function runTask(job, signal) {
   const worker = new Worker(require.resolve('./task'), {
-    workerData: { name: job.name, scheduled_for: job.manual ? job.claimed_at : job.next_run_at },
+    workerData: {
+      name: job.name, scheduled_for: job.manual ? job.claimed_at : job.next_run_at,
+      lock_token: job.lock_token,
+    },
   });
   let timeout;
   let heartbeat;
@@ -30,11 +33,20 @@ function runTask(job, signal) {
       resolve({ status: 'interrupted', error: 'Lease renewal failed' });
     }, leaseSeconds * 1000 / 3);
   });
-  return outcome.finally(async () => {
+  return outcome.then(async result => {
     clearTimeout(timeout);
     clearInterval(heartbeat);
     signal?.removeEventListener('abort', stop);
+    if (result.status === 'timed_out' || result.status === 'interrupted') {
+      // Give handlers time to stop child processes and release claimed work.
+      const { once } = require('node:events');
+      const { setTimeout: sleep } = require('node:timers/promises');
+      const settled = Promise.race([once(worker, 'message'), once(worker, 'exit'), sleep(5000, null, { ref: false })]);
+      worker.postMessage('abort');
+      await settled.catch(() => {});
+    }
     await worker.terminate();
+    return result;
   });
 }
 

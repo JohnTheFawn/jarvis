@@ -8,7 +8,7 @@ Jarvis is a local Node.js server for personal utilities. It saves YouTube bookma
 | Scheduler | Run cron jobs across workers with leases, retries, timeouts and execution history. The included Gibson check is a simulation. |
 | Database | Apply versioned SQL migrations and query PostgreSQL. |
 
-Bookmarks start with a download status of `pending`. Offline video downloading is [planned](context/roadmap.md).
+**Starting a worker enables automatic downloads of pending bookmarks.** Use `npm run server` for the API alone. See [YouTube downloads](#youtube-downloads) before starting a worker with an existing collection.
 
 ## Windows 11 setup
 
@@ -82,7 +82,10 @@ Set `PGPASSWORD` to the **jarvis role password** from step 3. Quote values conta
 | `PGHOST` / `PGPORT` | `127.0.0.1` / `5432` | PostgreSQL address |
 | `PGDATABASE` / `PGUSER` | `jarvis` / `jarvis` | Database and login role |
 | `PGPASSWORD` | Empty | Set locally |
-| `YOUTUBE_DOWNLOAD_PATH` | Set in `.env` | Base folder for future downloads. Audio maps to `Music` and video to `Videos`. |
+| `YOUTUBE_DOWNLOAD_PATH` | Set in `.env` | Base folder for downloads. Audio maps to `Music` and video to `Videos`. |
+| `YOUTUBE_TOOLS_PATH` | Set in `.env` | Folder containing yt-dlp, FFmpeg and ffprobe. Leave blank to use PATH. |
+| `YOUTUBE_IDLE_TIMEOUT_SECONDS` | 900 | Stop after 15 minutes without observable progress |
+| `YOUTUBE_MAX_RUNTIME_SECONDS` | 86400 | Initial scheduler timeout for one download, in seconds |
 | `SCHEDULER_POLL_INTERVAL_SECONDS` | `60` | Poll frequency and maximum lookahead |
 | `SCHEDULER_MAX_CONCURRENCY` | `3` | Simultaneous jobs per worker |
 | `SCHEDULER_TIMEZONE` | `America/New_York` | Default timezone for newly registered jobs |
@@ -110,11 +113,31 @@ Startup applies pending migrations, registers missing jobs and starts the API an
 2. In your userscript manager, replace the contents of **YouTube Quick Bookmark** or create a new script if you don't have one. Save and enable a single copy.
 3. Start Jarvis and reload a YouTube watch page. Click **Video** or **Audio** in the bottom left to save that profile. Allow access to `127.0.0.1` if prompted.
 
-**Saved** confirms the bookmark. **Exists** means Jarvis kept the original profile. Hover over **Failed** for details. The widget saves one video even when watching a playlist. Saving a profile does not start a download.
+**Saved** confirms a pending bookmark. **Exists** means Jarvis kept the original profile. Hover over **Failed** for details. The widget saves one video even when watching a playlist.
+
+## YouTube downloads
+
+Install [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) and [FFmpeg with ffprobe](https://ffmpeg.org/download.html). On Windows, point `YOUTUBE_TOOLS_PATH` at the directory containing all three executables. Set `YOUTUBE_DOWNLOAD_PATH` to a writable base directory. The worker creates missing output folders. Jarvis uses its Node executable for yt-dlp's JavaScript runtime and ignores personal yt-dlp configuration files.
+
+| Profile | Output |
+| --- | --- |
+| `video` | MKV in `Videos`, best available video and audio, SponsorBlock sponsor segments removed when available |
+| `audio` | Audio in `Music`, retaining the source codec when possible |
+
+Both profiles request metadata and embedded artwork. The worker uses a single watch URL derived from the video ID. Output filenames include that ID. Use only media you have permission to download.
+
+With automatic workers stopped, run **one** eligible bookmark manually and inspect the results.
+
+```powershell
+npm run jobs:run -- youtube.process_downloads
+npm run query -- "SELECT video_id, download_profile, download_status, download_attempts, retry_at, download_error, file_path FROM youtube_bookmarks ORDER BY bookmarked_at"
+```
+
+`npm start` and `npm run worker` schedule one eligible bookmark per minute, oldest first. A long download skips overlapping runs. Failed attempts wait five minutes before retrying. After three attempts the bookmark stays failed. See [download recovery](context/modules/youtube.md#download-recovery) for timeout settings and manual retries.
 
 ## Try the bookmark API
 
-With Jarvis running, open a second PowerShell window. This example saves a fictional video in your configured database.
+Use `npm run server` without a worker for this example. It saves a fictional video in your configured database. Replace the ID and URL with a real video before testing downloads.
 
 ```powershell
 $bookmark = @{

@@ -76,7 +76,7 @@ test('PostgreSQL bookmark API and migrations', async t => {
     assert.equal((await post(bookmark)).status, 201);
     const read = async () => (await db.query('SELECT * FROM youtube_bookmarks')).rows[0];
     const row = await read();
-    const { channel_name, channel_id, channel_url, tags, ...fields } = row;
+    const { channel_name, channel_id, channel_url, tags, download_token, ...fields } = row;
     assert.deepEqual(await list(), [{
       ...fields, channel: { name: bookmark.channel.name, id: null, url: null }, tags: bookmark.tags,
     }]);

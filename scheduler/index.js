@@ -26,7 +26,16 @@ async function start(mode = 'both', name) {
     if (!handlers.has(name)) throw new Error('Expected a registered job name. See npm run jobs:list');
     const job = await claim(name, randomUUID(), true);
     if (!job) throw new Error('Job is disabled or already claimed');
-    if (!(await execute(job)).success) process.exitCode = 1;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    process.once('SIGINT', abort);
+    process.once('SIGTERM', abort);
+    try {
+      if (!(await execute(job, controller.signal)).success) process.exitCode = 1;
+    } finally {
+      process.off('SIGINT', abort);
+      process.off('SIGTERM', abort);
+    }
     return db.end();
   }
 

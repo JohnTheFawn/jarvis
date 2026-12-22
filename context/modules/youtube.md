@@ -31,4 +31,19 @@ The widget selects `audio` or `video` for a single video URL. Keep playlist cont
 
 Returns a JSON array in unspecified order, or `[]` if empty. [database.js](../../modules/youtube/database.js) reconstructs `channel` from its name, ID and URL columns. PostgreSQL stores tags as `TEXT[]`. Both fields can be null.
 
-The response extends the bookmark with `created_at`, `updated_at`, `download_status`, `downloaded_at`, `file_path` and `download_error`. The schema allows `pending`, `downloading`, `completed`, `failed` and `skipped`. No download worker exists yet.
+The response includes timestamps, download status, attempt count, retry time, final path and error details. Keep the internal download token out of API responses.
+
+## Download recovery
+
+`youtube.process_downloads` runs once a minute. Each invocation claims one pending row using the scheduler lease token. A replacement run recovers interrupted rows. The worker records the final path only after yt-dlp exits successfully and the expected nonempty file exists. A failed attempt returns to pending for a five-minute cooldown. Three unsuccessful attempts leave the record failed. Scheduler-level retries are disabled for this task.
+
+The inactivity timer watches yt-dlp byte counts and polls matching output files for growth or modification every 30 seconds during quiet FFmpeg stages. Set `YOUTUBE_IDLE_TIMEOUT_SECONDS` in the local environment and restart to adjust it. The independent hard timeout defaults to 24 hours. After registration, change `scheduled_jobs.timeout_seconds` for this job directly because registration preserves existing configuration.
+
+To retry a failed bookmark after correcting the underlying problem, substitute its ID below.
+
+```sql
+UPDATE youtube_bookmarks
+SET download_status = 'pending', download_attempts = 0, download_error = NULL,
+    retry_at = NULL, updated_at = NOW()
+WHERE video_id = 'ZeroCool404' AND download_status = 'failed';
+```

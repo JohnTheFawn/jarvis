@@ -2,6 +2,7 @@ const { Schedule, nextRun } = require('./models');
 
 const jobs = [
   ...require('../modules/gibson/schedules'),
+  ...require('../modules/youtube/schedules'),
 ];
 
 const handlers = new Map(jobs.map(job => [job.name, job.handler]));

@@ -11,7 +11,7 @@ const YouTubeChannel = z.object({
 });
 
 const YouTubeBookmark = z.object({
-  video_id: z.string().trim().min(1),
+  video_id: z.string().regex(/^[\w-]{11}$/),
   download_profile: DownloadProfile,
   url: z.url().refine(value => {
     const url = URL.parse(value);
@@ -36,6 +36,8 @@ const YouTubeBookmarkResponse = YouTubeBookmark.extend({
   downloaded_at: UtcDateTime.nullable(),
   file_path: z.string().nullable(),
   download_error: z.string().nullable(),
+  download_attempts: z.int().nonnegative(),
+  retry_at: UtcDateTime.nullable(),
 }).required();
 
 const YouTubeBookmarksResponse = z.array(YouTubeBookmarkResponse);
