@@ -1,6 +1,22 @@
 # Database
 
-[database/index.js](../database/index.js) opens a shared synchronous SQLite connection at `data/jarvis.db`, creating the directory as needed. Foreign keys and WAL mode are enabled. The entire `data/` directory is ignored. Use prepared statements with bound parameters for application data.
+[database/index.js](../database/index.js) configures a shared PostgreSQL pool using `pg`. Use bound parameters for application data. Use the same checked-out client for every statement in a transaction. Sessions use UTC and return `TIMESTAMPTZ` values as ISO strings.
+
+## Local setup
+
+Connect to the local server with `psql -h 127.0.0.1 -U postgres -d postgres`. For a fresh install, run these commands in psql. The password prompt is for a dedicated application role.
+
+```sql
+CREATE ROLE jarvis LOGIN;
+\password jarvis
+CREATE DATABASE jarvis OWNER jarvis;
+```
+
+Copy [the example](../.env.example) to `.env` if it does not already exist. Set `PGPASSWORD` locally to the jarvis role password. Keep credentials out of Git. Run `npm test` and then `npm run migrate`.
+
+## Bringing over SQLite bookmarks
+
+Stop the old server before the final import. Run `npm run import:sqlite` to read `data/jarvis.db` in read-only mode, apply PostgreSQL migrations and insert the bookmarks in one statement. Existing video IDs are skipped. Compare counts and keep the original file as a backup. Normal operation uses only PostgreSQL.
 
 ## Schema changes
 

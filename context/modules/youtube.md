@@ -26,6 +26,6 @@ The four fields above are required. Optional fields include `original_url`, `des
 
 ## GET /youtube/bookmarks
 
-Returns a JSON array in unspecified order, or `[]` if empty. [database.js](../../modules/youtube/database.js) reconstructs `channel` from its name, ID and URL columns and decodes stored tags into a string array. Both fields can be null.
+Returns a JSON array in unspecified order, or `[]` if empty. [database.js](../../modules/youtube/database.js) reconstructs `channel` from its name, ID and URL columns. PostgreSQL stores tags as `TEXT[]`. Both fields can be null.
 
 The response extends the bookmark with `created_at`, `updated_at`, `download_status`, `downloaded_at`, `file_path` and `download_error`. The schema allows `pending`, `downloading`, `completed`, `failed` and `skipped`. No download worker exists yet.

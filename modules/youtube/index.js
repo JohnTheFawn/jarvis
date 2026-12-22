@@ -6,11 +6,11 @@ const { saveBookmark, getBookmarks } = require('./database');
 const { createLogger, bold } = require('../../logger');
 const log = createLogger('YouTube', 'red');
 
-function acceptBookmark(req, res) {
+async function acceptBookmark(req, res) {
   const bookmark = req.body;
   let saved;
   try {
-    saved = saveBookmark(bookmark);
+    saved = await saveBookmark(bookmark);
   } catch (error) {
     log.error('Failed to save bookmark:', bold(bookmark.title), error);
     return res.status(500).json({ error: 'INTERNAL_SERVER_ERROR' });
@@ -27,8 +27,8 @@ function acceptBookmark(req, res) {
 }
 
 router.post('/bookmark', validate(YouTubeBookmark, 'INVALID_BOOKMARK'), acceptBookmark);
-router.get('/bookmarks', (req, res) => {
-  res.json(YouTubeBookmarksResponse.parse(getBookmarks()));
+router.get('/bookmarks', async (req, res) => {
+  res.json(YouTubeBookmarksResponse.parse(await getBookmarks()));
 });
 
 module.exports = router;

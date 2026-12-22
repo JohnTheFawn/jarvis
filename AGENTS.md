@@ -5,7 +5,7 @@ Jarvis is a personal Node.js server for independent local utilities. The first m
 ## Working here
 
 - Keep implementations small and straightforward. Use plain JavaScript and CommonJS.
-- Prefer Node built-ins. Ask before adding any npm dependency and favor widely used packages. Express and Zod are already installed.
+- Prefer Node built-ins. Ask before adding any npm dependency and favor widely used packages. Express, Zod and pg are already installed.
 - Use snake_case for data fields and camelCase for JavaScript functions and local variables.
 - Run `npm test` after code changes. Use isolated test data. Starting the application applies migrations to the real database.
 - Keep personal records, credentials, tokens and database files out of project notes and version control.

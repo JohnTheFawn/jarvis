@@ -4,10 +4,9 @@ The development environment uses Node.js 24 on Windows 11. Run commands from the
 
 ## Startup
 
-1. `npm start` runs `index.js`. Loading the migration runner opens the [shared database](database.md).
-2. Pending migrations run before module imports so SQLite statements can reference the latest schema.
-3. Express parses JSON globally and mounts each router at its module prefix. The error handler follows the routers.
-4. Direct execution starts the loopback listener. Importing `index.js` returns the Express app and still runs migrations.
+1. Loading `index.js` creates the Express app and configures the [PostgreSQL pool](database.md).
+2. Express parses JSON globally and mounts each router at its module prefix. The error handler follows the routers.
+3. `npm start` waits for migrations to succeed before starting the loopback listener. Importing the app by itself skips migrations and listening.
 
 ## Adding a module
 
@@ -15,6 +14,6 @@ Follow the [YouTube module](modules/youtube.md) as a working example. Keep route
 
 ## Testing
 
-`npm test` uses `node:test`. The bookmark integration test copies application files into a temporary directory, starts Express on an ephemeral loopback port and uses a separate database. When adding a root file or directory imported at startup, check the copy list in [the test](../test/bookmarks.test.js).
+`npm test` uses `node:test`. Set `PGDATABASE` in the environment or local `.env` to enable the PostgreSQL integration test. It creates a unique schema, restricts the test pool to that schema and drops it afterwards. The HTTP server uses an ephemeral loopback port. SQLite import tests use a synthetic temporary file.
 
 The suite deliberately exercises an invalid response and a failing migration. Check the test summary when interpreting error logs.
