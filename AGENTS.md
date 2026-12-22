@@ -10,6 +10,7 @@ Jarvis is a personal Node.js server for independent local utilities. The first m
 - Run `npm test` after code changes. Use isolated test data. Starting the application applies migrations to the real database.
 - Keep personal records, credentials, tokens and database files out of project notes and version control.
 - Prefer funny, fictional references to *Hackers* (1995) for placeholder data, examples and test fixtures.
+- Prefer *Hackers* (1995) jokes in commit subjects. Keep the technical change clear in the subject or body.
 
 ## Where to look
 
