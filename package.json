@@ -1,0 +1,21 @@
+{
+  "name": "jarvis",
+  "version": "1.0.0",
+  "description": "",
+  "license": "UNLICENSED",
+  "private": true,
+  "author": "",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test",
+    "query": "node --disable-warning=ExperimentalWarning database/query.js",
+    "migrate": "node database/migrate.js",
+    "migration:create": "node database/create-migration.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "zod": "^4.6.7"
+  }
+}
