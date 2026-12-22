@@ -1,0 +1,168 @@
+# Jarvis
+
+Jarvis is a local Node.js server for personal utilities. It saves YouTube bookmarks and runs scheduled tasks backed by PostgreSQL. The API listens on `http://127.0.0.1:3000` and has no authentication. Keep it on loopback.
+
+| Feature | What works today |
+| --- | --- |
+| YouTube bookmarks | Save video metadata, reject duplicates and list bookmarks as JSON. The browser userscript lives outside this repository. |
+| Scheduler | Run cron jobs across workers with leases, retries, timeouts and execution history. The included Gibson check is a simulation. |
+| Database | Apply versioned SQL migrations, query PostgreSQL and import bookmarks from an older SQLite installation. |
+
+Bookmarks start with a download status of `pending`. Offline video downloading is [planned](context/roadmap.md).
+
+## Windows 11 setup
+
+These instructions use PowerShell. The project has been tested with Node.js 24.14.1 and PostgreSQL 19. Run the commands from the project root unless a step says otherwise.
+
+### 1. Install Node.js and PostgreSQL
+
+1. Download the [Node.js Windows installer](https://nodejs.org/en/download) (`.msi`). Choose the Node.js 24 LTS line and keep npm and the PATH option enabled.
+2. Get the [PostgreSQL Windows installer](https://www.postgresql.org/download/windows/). Select **PostgreSQL Server** and **Command Line Tools**. pgAdmin is optional. Jarvis does not require Stack Builder.
+3. Keep port **5432** if available. Save the installer password for the `postgres` administrator in a password manager. You'll create a separate application password below.
+4. Open a new PowerShell window and check the installation.
+
+```powershell
+node --version
+npm --version
+psql --version
+pg_isready -h 127.0.0.1 -p 5432
+```
+
+Expect `accepting connections`. If PowerShell cannot find `psql`, add the PostgreSQL `bin` directory to your user PATH or run this for the current session, replacing `19` with your installed major version.
+
+```powershell
+$env:Path += ';C:\Program Files\PostgreSQL\19\bin'
+```
+
+If PowerShell blocks `npm.ps1`, use `npm.cmd` in place of `npm` throughout.
+
+### 2. Install project dependencies
+
+In the directory containing [package.json](package.json), install the versions pinned in the lockfile.
+
+```powershell
+npm ci
+```
+
+Jarvis uses CommonJS, Express, Zod, `pg` and `cron-parser`. There is no build step.
+
+### 3. Create the application database
+
+For a fresh installation, connect as the PostgreSQL administrator. Enter the installer password at the prompt.
+
+```powershell
+psql -h 127.0.0.1 -p 5432 -U postgres -d postgres
+```
+
+At the `postgres=#` prompt, run the following lines one at a time. When `\password` prompts you, choose a new password for the `jarvis` role and confirm it.
+
+```sql
+CREATE ROLE jarvis LOGIN;
+\password jarvis
+CREATE DATABASE jarvis OWNER jarvis;
+ALTER DATABASE jarvis SET timezone TO 'UTC';
+\q
+```
+
+If you already have a Jarvis installation, reuse its role, database and configuration. The application role needs permission to create tables and test schemas in its database.
+
+### 4. Configure Jarvis
+
+Back in PowerShell, create a local configuration file and open it.
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+```
+
+Set `PGPASSWORD` to the **jarvis role password** from step 3. Quote values containing `#` or spaces. Save and close the file. Keep credentials in the Git-ignored `.env` file and leave [.env.example](.env.example) free of secrets.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `PGHOST` / `PGPORT` | `127.0.0.1` / `5432` | PostgreSQL address |
+| `PGDATABASE` / `PGUSER` | `jarvis` / `jarvis` | Database and login role |
+| `PGPASSWORD` | Empty | Set locally |
+| `SCHEDULER_POLL_INTERVAL_SECONDS` | `60` | Poll frequency and maximum lookahead |
+| `SCHEDULER_MAX_CONCURRENCY` | `3` | Simultaneous jobs per worker |
+| `SCHEDULER_TIMEZONE` | `America/New_York` | Default timezone for newly registered jobs |
+
+### 5. Test and start
+
+```powershell
+npm test
+npm start
+```
+
+The PostgreSQL tests use disposable schemas. Without `PGDATABASE`, the integration tests are skipped. The SQLite import test may print an experimental API warning. The suite also deliberately logs a validation error and a timeout. Check the final test summary.
+
+Startup applies pending migrations, registers missing jobs and starts the API and one worker. Open [GET /youtube/bookmarks](http://127.0.0.1:3000/youtube/bookmarks) in your browser. A fresh database returns `[]`. Press **Ctrl+C** to stop Jarvis.
+
+### Troubleshooting
+
+- **`EADDRINUSE` on port 3000** means another process is listening. Check with `Get-NetTCPConnection -LocalPort 3000 -State Listen`. If Jarvis is already running, use that instance or stop it in its original terminal before restarting.
+- **`ECONNREFUSED` on port 5432** usually means PostgreSQL is stopped or listening on another port. Check `Get-Service *postgres*` and compare the server port with `PGPORT`.
+- **Password authentication failed** means the server rejected the login. Check the role and password with `psql -h 127.0.0.1 -U jarvis -d jarvis -W`. Existing shell environment variables take precedence over `.env`.
+
+## Try the bookmark API
+
+With Jarvis running, open a second PowerShell window. This example saves a fictional video in your configured database.
+
+```powershell
+$bookmark = @{
+  video_id = 'ZeroCool404'
+  url = 'https://www.youtube.com/watch?v=ZeroCool404'
+  title = 'Zero Cool Bakes Cookies, Clears Cache, Loses Entire Batch'
+  bookmarked_at = '1995-09-15T13:37:00-04:00'
+  channel = @{ name = 'Hack the Pantry' }
+  tags = @('cookies', 'Zero Cool')
+} | ConvertTo-Json
+
+Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:3000/youtube/bookmark' -ContentType 'application/json' -Body $bookmark
+Invoke-RestMethod 'http://127.0.0.1:3000/youtube/bookmarks' | ConvertTo-Json -Depth 5
+```
+
+| Endpoint | Behavior |
+| --- | --- |
+| `POST /youtube/bookmark` | Requires `video_id`, `url`, `title` and `bookmarked_at`. Returns 201 on creation, 400 for invalid input or 409 for an existing video ID. Duplicates leave the original record untouched. |
+| `GET /youtube/bookmarks` | Returns all bookmarks as an array, including download status and timestamps. |
+
+The external userscript should send JSON using `GM_xmlhttpRequest` with `@connect 127.0.0.1` and the POST URL above. Use snake_case fields and include a UTC offset or `Z` on timestamps. Jarvis normalizes timestamps to UTC. See the [YouTube notes](context/modules/youtube.md) for optional fields.
+
+## Scheduler
+
+The enabled `gibson.check_integrity` demo runs every minute while a worker is active. It logs a fictional result and writes an execution record. It makes no external requests. Use `npm run server` to run only the API.
+
+Workers poll at startup and look ahead one polling interval. They claim jobs in PostgreSQL only when due. After downtime, an overdue job runs once. A long-running job skips occurrences that passed during execution and resumes at the next cron time.
+
+```powershell
+npm run jobs:list
+npm run jobs:run -- gibson.check_integrity
+npm run query -- "SELECT status, scheduled_for, started_at, duration_ms FROM scheduled_job_runs ORDER BY id DESC LIMIT 5"
+```
+
+Registration preserves existing database settings. The [scheduler guide](context/scheduler.md) covers disabling the demo, adding jobs, retries and lease recovery.
+
+## Command reference
+
+| Command | Purpose |
+| --- | --- |
+| `npm start` | Start the API and scheduler together |
+| `npm run server` | Start the API alone |
+| `npm run worker` | Start a standalone scheduler worker |
+| `npm run jobs:list` | List registered schedules |
+| `npm run jobs:run -- <name>` | Run an enabled, available job immediately |
+| `npm test` | Run the Node.js test suite |
+| `npm run query -- "SELECT COUNT(*) FROM youtube_bookmarks"` | Run SQL against the configured database. This command can also write data. |
+| `npm run migration:create -- <name>` | Generate a timestamped SQL file in [database/migrations](database/migrations) |
+| `npm run migrate` | Apply pending migrations without starting the server |
+| `npm run import:sqlite` | Import legacy bookmarks from `data/jarvis.db`, skipping existing video IDs |
+
+For a legacy import, stop the old server first and keep the SQLite file as a backup. See the [database guide](context/database.md) for the migration workflow.
+
+## Project layout
+
+The [Express entry point](index.js) mounts routers from [modules](modules). Shared [Zod models](models) and [middleware](middleware) handle validation. The [database layer](database) owns the connection pool and migrations. The [scheduler](scheduler) coordinates workers. See [architecture](context/architecture.md) and [conventions](context/conventions.md) for development notes.
+
+## License
+
+Copyright 2026. All rights reserved. Jarvis is published for portfolio review. See [LICENSE](LICENSE) for terms.
