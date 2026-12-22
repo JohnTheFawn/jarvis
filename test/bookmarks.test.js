@@ -130,7 +130,8 @@ test('PostgreSQL bookmark API, migrations and import', async t => {
       'CREATE TABLE partial (id INTEGER); SELECT 1 / 0;');
     await assert.rejects(migrate(root), /division by zero/);
     assert.equal((await db.query("SELECT to_regclass('partial') AS name")).rows[0].name, null);
-    assert.equal((await db.query('SELECT * FROM schema_migrations')).rowCount, 2);
+    const migrations = fs.readdirSync(path.join(__dirname, '../database/migrations')).filter(f => f.endsWith('.sql'));
+    assert.equal((await db.query('SELECT * FROM schema_migrations')).rowCount, migrations.length);
     assert.deepEqual(await importBookmarks(file), { inserted: 1, skipped: 0 });
     assert.deepEqual(await importBookmarks(file), { inserted: 0, skipped: 1 });
     const imported = (await list()).find(item => item.video_id === 'GibsonCrash');

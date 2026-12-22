@@ -9,6 +9,10 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
+    "server": "node scheduler server",
+    "worker": "node scheduler worker",
+    "jobs:list": "node scheduler list",
+    "jobs:run": "node scheduler run",
     "test": "node --test",
     "query": "node database/query.js",
     "import:sqlite": "node database/import-sqlite.js",
@@ -16,6 +20,7 @@
     "migration:create": "node database/create-migration.js"
   },
   "dependencies": {
+    "cron-parser": "^5.11.0",
     "express": "^5.3.0",
     "pg": "^8.23.1",
     "zod": "^4.6.7"

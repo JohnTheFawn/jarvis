@@ -6,7 +6,7 @@ The development environment uses Node.js 24 on Windows 11. Run commands from the
 
 1. Loading `index.js` creates the Express app and configures the [PostgreSQL pool](database.md).
 2. Express parses JSON globally and mounts each router at its module prefix. The error handler follows the routers.
-3. `npm start` waits for migrations to succeed before starting the loopback listener. Importing the app by itself skips migrations and listening.
+3. `npm start` runs migrations and registers jobs before starting the listener and [scheduler](scheduler.md). Importing the app by itself starts neither. Use `npm run server` for HTTP only.
 
 ## Adding a module
 

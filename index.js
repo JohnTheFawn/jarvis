@@ -1,5 +1,4 @@
 const express = require('express');
-const migrate = require('./database/migrate');
 const { createLogger } = require('./logger');
 const log = createLogger('Jarvis', 'cyan');
 
@@ -17,16 +16,6 @@ app.use((error, req, res, next) => {
   res.status(500).json({ error: 'INTERNAL_SERVER_ERROR' });
 });
 
-if (require.main === module) {
-  migrate().then(() => {
-    app.listen(3000, '127.0.0.1', () => {
-      log.success('Listening on', 'http://127.0.0.1:3000');
-    });
-  }).catch(async error => {
-    log.error('Database startup failed:', error.message);
-    process.exitCode = 1;
-    await require('./database').end();
-  });
-}
-
 module.exports = app;
+
+if (require.main === module) require('./scheduler')('both');
