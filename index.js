@@ -5,7 +5,8 @@ const log = createLogger('Jarvis', 'cyan');
 const app = express();
 
 app.use(express.json());
-app.use('/youtube', require('./modules/youtube'));
+app.use('/api', require('./api'));
+app.use(express.static(require('node:path').join(__dirname, 'public')));
 
 app.use((error, req, res, next) => {
   if (error.type === 'entity.parse.failed') {

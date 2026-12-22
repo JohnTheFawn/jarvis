@@ -6,7 +6,6 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const db = require('../database');
 const migrate = require('../database/migrate');
-const { register } = require('../scheduler/registry');
 const { claim, finish } = require('../scheduler/database');
 const { commandFor, runCommand } = require('../modules/youtube/downloader');
 const { processDownloads } = require('../modules/youtube/tasks');
@@ -59,11 +58,15 @@ test('downloads retry per bookmark, recover interruptions and fence stale owners
     finally { await db.end(); }
   });
   await migrate();
-  await register(db, 'UTC');
   const take = () => claim(name, 'Crash Override', true);
   const read = async () => (await db.query('SELECT * FROM youtube_bookmarks')).rows[0];
   await db.query(`INSERT INTO youtube_bookmarks (video_id, title, url, download_profile, bookmarked_at)
     VALUES ($1, 'Hack the Pantry', 'https://www.youtube.com/watch?v=ZeroCool404', 'audio', NOW())`, [id]);
+  await db.query("UPDATE scheduled_jobs SET name = 'Gibson videos', parameters = '{\"profile\":\"video\"}' WHERE handler = $1", [name]);
+  const videos = await claim('Gibson videos', 'Acid Burn', true);
+  assert.equal((await processDownloads(videos, assert.fail)).processed, 0);
+  await finish(videos, 'completed');
+  await db.query("UPDATE scheduled_jobs SET name = $1, parameters = '{\"profile\":\"audio\"}' WHERE handler = $1", [name]);
   const first = await take();
   await assert.rejects(processDownloads(first, async () => { throw new Error('offline'); }), /offline/);
   const row = await read();

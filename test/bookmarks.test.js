@@ -48,7 +48,7 @@ test('PostgreSQL bookmark API and migrations', async t => {
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
-    const url = `http://127.0.0.1:${server.address().port}/youtube/bookmark`;
+    const url = `http://127.0.0.1:${server.address().port}/api/youtube/bookmark`;
     const list = async () => (await fetch(url + 's')).json();
     assert.deepEqual(await list(), []);
     const post = body => fetch(url, {

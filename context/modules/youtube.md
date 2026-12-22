@@ -1,8 +1,8 @@
 # YouTube bookmarks
 
-The [browser userscript](../../modules/youtube/quick-bookmark.user.js) sends snake_case JSON with `GM_xmlhttpRequest` to `http://127.0.0.1:3000/youtube/bookmark`. Keep the script in sync with the API and bump its version when changing it. The installed browser copy must be updated separately.
+The [browser userscript](../../modules/youtube/quick-bookmark.user.js) sends snake_case JSON with `GM_xmlhttpRequest` to `http://127.0.0.1:3000/api/youtube/bookmark`. Keep the script in sync with the API and bump its version when changing it. The installed browser copy must be updated separately.
 
-## POST /youtube/bookmark
+## POST /api/youtube/bookmark
 
 Minimal example using synthetic data
 
@@ -27,7 +27,7 @@ The widget selects `audio` or `video` for a single video URL. Keep playlist cont
 | 409 | `BOOKMARK_ALREADY_EXISTS` leaves the existing row unchanged |
 | 500 | Internal error |
 
-## GET /youtube/bookmarks
+## GET /api/youtube/bookmarks
 
 Returns a JSON array in unspecified order, or `[]` if empty. [database.js](../../modules/youtube/database.js) reconstructs `channel` from its name, ID and URL columns. PostgreSQL stores tags as `TEXT[]`. Both fields can be null.
 

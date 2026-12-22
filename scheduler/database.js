@@ -19,25 +19,25 @@ async function transaction(action) {
   }
 }
 
-async function upcoming(names, seconds) {
+async function upcoming(handlerNames, seconds) {
   const { rows } = await db.query(`
     SELECT name, next_run_at FROM scheduled_jobs
-    WHERE enabled AND name = ANY($1::text[])
+    WHERE enabled AND handler = ANY($1::text[])
       AND next_run_at <= NOW() + $2 * INTERVAL '1 second'
       AND (locked_until IS NULL OR locked_until <= NOW())
     ORDER BY next_run_at, id
-  `, [names, seconds]);
+  `, [handlerNames, seconds]);
   return rows;
 }
 
-function claim(name, workerId, manual = false) {
+function claim(key, workerId, manual = false) {
   return transaction(async client => {
     const { rows: [job] } = await client.query(`
       SELECT *, NOW() AS claimed_at FROM scheduled_jobs
-      WHERE name = $1 AND enabled AND ($2 OR next_run_at <= NOW())
+      WHERE ${typeof key === 'number' ? 'id' : 'name'} = $1 AND enabled AND ($2 OR next_run_at <= NOW())
         AND (locked_until IS NULL OR locked_until <= NOW())
       FOR UPDATE SKIP LOCKED
-    `, [name, manual]);
+    `, [key, manual]);
     if (!job) return null;
     nextRun(Schedule.parse(job));
     if (job.lock_token) {
@@ -53,12 +53,13 @@ function claim(name, workerId, manual = false) {
         locked_until = NOW() + $4 * INTERVAL '1 second', last_run_at = NOW(), updated_at = NOW()
       WHERE id = $1
     `, [job.id, workerId, token, leaseSeconds]);
-    await client.query(`
+    const run = await client.query(`
       INSERT INTO scheduled_job_runs (job_id, worker_id, lock_token, scheduled_for, manual)
       SELECT id, locked_by, lock_token, CASE WHEN $2 THEN NOW() ELSE next_run_at END, $2
       FROM scheduled_jobs WHERE id = $1
+      RETURNING id
     `, [job.id, manual]);
-    return { ...job, locked_by: workerId, lock_token: token, manual };
+    return { ...job, run_id: run.rows[0].id, locked_by: workerId, lock_token: token, manual };
   });
 }
 
@@ -101,4 +102,4 @@ function finish(job, status, result = null, error = null) {
   });
 }
 
-module.exports = { upcoming, claim, renew, finish, leaseSeconds };
+module.exports = { transaction, upcoming, claim, renew, finish, leaseSeconds };

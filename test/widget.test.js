@@ -44,6 +44,7 @@ test('widget saves a single video with the selected profile', async () => {
     const saving = button.click();
     assert.ok(buttons.every(b => b.disabled));
     const request = requests.shift();
+    assert.equal(request.url, 'http://127.0.0.1:3000/api/youtube/bookmark');
     const payload = YouTubeBookmark.parse(JSON.parse(request.data));
     assert.equal(payload.download_profile, profile);
     assert.equal(payload.url, 'https://www.youtube.com/watch?v=ZeroCool404');

@@ -5,7 +5,7 @@
 | `npm start` | HTTP server and one scheduler worker |
 | `npm run server` | HTTP server only |
 | `npm run worker` | Standalone scheduler worker |
-| `npm run jobs:list` | Register missing definitions and list stored schedules |
+| `npm run jobs:list` | List stored schedules |
 | `npm run jobs:run -- gibson.check_integrity` | Run the demo immediately if enabled and available |
 
 All commands above apply pending migrations. The Gibson job is a simulation. It logs a message and returns fictional data every minute while enabled. It makes no external requests. History is retained until removed.
@@ -20,11 +20,12 @@ Set these in the local `.env` and restart the worker to pick up changes.
 | --- | --- | --- |
 | `SCHEDULER_POLL_INTERVAL_SECONDS` | 60 | Poll cadence and maximum timer lookahead |
 | `SCHEDULER_MAX_CONCURRENCY` | 3 | Concurrent jobs per worker |
-| `SCHEDULER_TIMEZONE` | America/New_York | Default timezone for new registrations |
 
-Use [the Gibson example](../modules/gibson/schedules.js) as a template. Add the module's schedules to [the registry](../scheduler/registry.js). Give each handler a unique name and a five-field cron expression in minute, hour, day of month, month and weekday order. The handler runs in a fresh Node worker thread, receives `{ name, scheduled_for }` and should return JSON-compatible data.
+Use [the Gibson handler](../modules/gibson/handlers.js) as a template. Add allowed handlers to [the registry](../scheduler/registry.js) with unique keys and strict Zod parameter schemas. New handler code requires a restart. A fresh worker thread receives the job name, handler key, validated parameters, scheduled time, lease token and abort signal. Return JSON-compatible data.
 
-Registration inserts missing rows only. PostgreSQL owns existing settings. When editing a schedule in the database, also set its next execution time. Disable the demo with the following command. Change FALSE to TRUE to enable it again.
+The [migration](../database/migrations/1797981346_database_managed_jobs.sql) seeds the two original schedules once. PostgreSQL owns schedule configuration. Multiple jobs can share a handler. Only existing handler keys are executable. Use the [scheduler API](../README.md#scheduler-api) to edit jobs without restarting. The next worker poll observes changes and claims recheck eligibility. A manual run executes in the API process even in server-only mode. Disabling a running job prevents subsequent claims without cancelling its active run.
+
+Use five cron fields in minute, hour, day of month, month and weekday order. Changing cron, timezone or handler, or re-enabling a job, calculates a fresh next occurrence. Preview returns five possible times independent of job duration. To disable the demo directly in SQL, run the following command.
 
 ```powershell
 npm run query -- "UPDATE scheduled_jobs SET enabled = FALSE, updated_at = NOW() WHERE name = 'gibson.check_integrity'"

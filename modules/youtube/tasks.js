@@ -7,13 +7,13 @@ const maxAttempts = 3;
 
 // The scheduler lease is also the download's ownership token. A new run
 // can recover a row left behind by a crashed or forcibly stopped thread.
-async function claimBookmark(token) {
+async function claimBookmark(token, profile) {
   await db.query(`
     UPDATE youtube_bookmarks SET download_token = NULL, updated_at = NOW(),
       download_error = 'Previous download interrupted',
       download_status = CASE WHEN download_attempts >= $2 THEN 'failed' ELSE 'pending' END
     WHERE download_status = 'downloading' AND download_token IS DISTINCT FROM $1
-      AND EXISTS (SELECT FROM scheduled_jobs WHERE name = 'youtube.process_downloads'
+      AND EXISTS (SELECT FROM scheduled_jobs WHERE handler = 'youtube.process_downloads'
         AND lock_token = $1 AND locked_until > NOW())
       AND NOT EXISTS (SELECT FROM scheduled_jobs WHERE lock_token = download_token
         AND locked_until > NOW())
@@ -26,17 +26,18 @@ async function claimBookmark(token) {
     WHERE video_id = (
       SELECT video_id FROM youtube_bookmarks
       WHERE download_status = 'pending' AND (retry_at IS NULL OR retry_at <= NOW())
+        AND ($2::text IS NULL OR download_profile = $2)
       ORDER BY bookmarked_at, video_id LIMIT 1 FOR UPDATE SKIP LOCKED
-    ) AND EXISTS (SELECT FROM scheduled_jobs WHERE name = 'youtube.process_downloads'
+    ) AND EXISTS (SELECT FROM scheduled_jobs WHERE handler = 'youtube.process_downloads'
       AND lock_token = $1 AND locked_until > NOW())
     RETURNING video_id, download_profile, download_attempts
-  `, [token]);
+  `, [token, profile]);
   return rows[0];
 }
 
-async function processDownloads({ lock_token, signal }, fetchFile = download) {
+async function processDownloads({ lock_token, signal, parameters = {} }, fetchFile = download) {
   signal?.throwIfAborted();
-  const item = await claimBookmark(lock_token);
+  const item = await claimBookmark(lock_token, parameters.profile);
   if (!item) return { processed: 0 };
   const { video_id, download_profile, download_attempts } = item;
   log.info('Downloading', download_profile, video_id);

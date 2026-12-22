@@ -10,6 +10,12 @@ Jarvis is a local Node.js server for personal utilities. It saves YouTube bookma
 
 **Starting a worker enables automatic downloads of pending bookmarks.** Use `npm run server` for the API alone. See [YouTube downloads](#youtube-downloads) before starting a worker with an existing collection.
 
+## Dashboard design
+
+The [scheduler API](#scheduler-api) is ready for a browser dashboard. The UI is planned for the next phase. The visual reference is the Gibson cityscape from *Hackers* (1995). Picture dark graphite surfaces, thin amber lines, and compact tables with monospace timestamps. Soft cyan, green, gold and coral will mark running, successful, retrying and failed jobs alongside explicit text labels.
+
+The [design notes](context/dashboard.md) include the full palette, layout and interaction plan. Pages will use vanilla HTML, CSS and JavaScript with same-origin HTTP polling.
+
 ## Windows 11 setup
 
 These instructions use PowerShell. The project has been tested with Node.js 24.14.1 and PostgreSQL 19. Run the commands from the project root unless a step says otherwise.
@@ -44,7 +50,7 @@ In the directory containing [package.json](package.json), install the versions p
 npm ci
 ```
 
-Jarvis uses CommonJS, Express, Zod, `pg` and `cron-parser`. There is no build step.
+Jarvis uses CommonJS, Express, Zod, `pg`, `cron-parser` and `cronstrue`. There is no build step.
 
 ### 3. Create the application database
 
@@ -85,10 +91,8 @@ Set `PGPASSWORD` to the **jarvis role password** from step 3. Quote values conta
 | `YOUTUBE_DOWNLOAD_PATH` | Set in `.env` | Base folder for downloads. Audio maps to `Music` and video to `Videos`. |
 | `YOUTUBE_TOOLS_PATH` | Set in `.env` | Folder containing yt-dlp, FFmpeg and ffprobe. Leave blank to use PATH. |
 | `YOUTUBE_IDLE_TIMEOUT_SECONDS` | 900 | Stop after 15 minutes without observable progress |
-| `YOUTUBE_MAX_RUNTIME_SECONDS` | 86400 | Initial scheduler timeout for one download, in seconds |
 | `SCHEDULER_POLL_INTERVAL_SECONDS` | `60` | Poll frequency and maximum lookahead |
 | `SCHEDULER_MAX_CONCURRENCY` | `3` | Simultaneous jobs per worker |
-| `SCHEDULER_TIMEZONE` | `America/New_York` | Default timezone for newly registered jobs |
 
 ### 5. Test and start
 
@@ -99,7 +103,7 @@ npm start
 
 The PostgreSQL tests use disposable schemas. Without `PGDATABASE`, the integration tests are skipped. The suite deliberately logs a validation error and a timeout. Check the final test summary.
 
-Startup applies pending migrations, registers missing jobs and starts the API and one worker. Open [GET /youtube/bookmarks](http://127.0.0.1:3000/youtube/bookmarks) in your browser. A fresh database returns `[]`. Press **Ctrl+C** to stop Jarvis.
+Startup applies pending migrations and starts the API and one worker. Open [GET /api/youtube/bookmarks](http://127.0.0.1:3000/api/youtube/bookmarks) in your browser. A fresh database returns `[]`. Press **Ctrl+C** to stop Jarvis.
 
 ### Troubleshooting
 
@@ -108,6 +112,8 @@ Startup applies pending migrations, registers missing jobs and starts the API an
 - **Password authentication failed** means the server rejected the login. Check the role and password with `psql -h 127.0.0.1 -U jarvis -d jarvis -W`. Existing shell environment variables take precedence over `.env`.
 
 ## Install the YouTube widget
+
+**Upgrading from 1.1.0 or earlier?** Replace the installed script with version 1.2.0. All API routes now start with `/api`.
 
 1. Open [quick-bookmark.user.js](modules/youtube/quick-bookmark.user.js) and copy the entire file, including the userscript header.
 2. In your userscript manager, replace the contents of **YouTube Quick Bookmark** or create a new script if you don't have one. Save and enable a single copy.
@@ -150,14 +156,14 @@ $bookmark = @{
   tags = @('cookies', 'Zero Cool')
 } | ConvertTo-Json
 
-Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:3000/youtube/bookmark' -ContentType 'application/json' -Body $bookmark
-Invoke-RestMethod 'http://127.0.0.1:3000/youtube/bookmarks' | ConvertTo-Json -Depth 5
+Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:3000/api/youtube/bookmark' -ContentType 'application/json' -Body $bookmark
+Invoke-RestMethod 'http://127.0.0.1:3000/api/youtube/bookmarks' | ConvertTo-Json -Depth 5
 ```
 
 | Endpoint | Behavior |
 | --- | --- |
-| `POST /youtube/bookmark` | Requires `video_id`, `url`, `title`, `bookmarked_at` and `download_profile`. Returns 201 on creation, 400 for invalid input or 409 for an existing video ID. Duplicates leave the original record untouched. |
-| `GET /youtube/bookmarks` | Returns all bookmarks as an array, including download status and timestamps. |
+| `POST /api/youtube/bookmark` | Requires `video_id`, `url`, `title`, `bookmarked_at` and `download_profile`. Returns 201 on creation, 400 for invalid input or 409 for an existing video ID. Duplicates leave the original record untouched. |
+| `GET /api/youtube/bookmarks` | Returns all bookmarks as an array, including download status and timestamps. |
 
 Set `download_profile` to `audio` or `video`. Send a single video URL without a playlist in `url`. Use snake_case fields and include a UTC offset or `Z` on timestamps. Jarvis normalizes timestamps to UTC. See the [YouTube notes](context/modules/youtube.md) for optional fields.
 
@@ -173,7 +179,45 @@ npm run jobs:run -- gibson.check_integrity
 npm run query -- "SELECT status, scheduled_for, started_at, duration_ms FROM scheduled_job_runs ORDER BY id DESC LIMIT 5"
 ```
 
-Registration preserves existing database settings. The [scheduler guide](context/scheduler.md) covers disabling the demo, adding jobs, retries and lease recovery.
+A migration seeds the two default schedules once and preserves existing settings and run history. PostgreSQL stores each job's name, handler key, parameters, cron expression, timezone, timeout and retries. Change those through the API. The old `SCHEDULER_TIMEZONE` and `YOUTUBE_MAX_RUNTIME_SECONDS` environment settings are retired. The [scheduler guide](context/scheduler.md) covers handlers, retries and lease recovery.
+
+## Scheduler API
+
+Use `http://127.0.0.1:3000/api/scheduler` as the base URL. Start with [jobs](http://127.0.0.1:3000/api/scheduler/jobs) and [available handlers](http://127.0.0.1:3000/api/scheduler/handlers). Browser requests must come from the same origin. The API is local and unauthenticated.
+
+| Method | Relative path | Result |
+| --- | --- | --- |
+| GET | `/handlers` | Handler names, descriptions and parameter schemas |
+| POST | `/preview` | Send `cron` and `timezone` for a description and five UTC occurrences |
+| GET | `/stats` | Total, enabled and running jobs, 24-hour completion and failure counts, and server time |
+| GET | `/jobs`, `/jobs/:id` | Current state, last outcome and duration. Details include upcoming occurrences. |
+| POST | `/jobs` | Create a job with a unique name, a known handler and a five-field cron expression |
+| PATCH | `/jobs/:id` | Edit configuration. A supplied parameters object replaces the previous one. |
+| POST | `/jobs/:id/enable`, `/jobs/:id/disable` | Change future eligibility. An active run may finish. |
+| POST | `/jobs/:id/run` | Start an enabled job immediately, including in API-only mode. Returns HTTP 202 with `run_id`. |
+| GET | `/runs`, `/jobs/:id/runs` | Paginated history, newest first |
+| GET | `/runs/:id` | Full run details including result or error |
+
+History accepts `job_id`, `status`, `manual`, `worker_id`, `from` (inclusive), `to` (exclusive), `limit` (1–100, default 25) and `offset`. Send timestamps with offsets or Z. Responses include `items` and `has_more`. Run IDs are strings.
+
+Create a disabled test schedule from PowerShell, then enable it and trigger the simulation.
+
+```powershell
+$api = 'http://127.0.0.1:3000/api/scheduler'
+$body = @{
+  name = 'Acid Burn checks the Gibson'
+  handler = 'gibson.check_integrity'
+  cron = '37 13 * * *'
+  timezone = 'America/New_York'
+  enabled = $false
+} | ConvertTo-Json
+$job = Invoke-RestMethod "$api/jobs" -Method Post -ContentType 'application/json' -Body $body
+Invoke-RestMethod "$api/jobs/$($job.id)/enable" -Method Post
+$run = Invoke-RestMethod "$api/jobs/$($job.id)/run" -Method Post
+Invoke-RestMethod "$api/runs/$($run.run_id)"
+```
+
+New jobs default to enabled, New York time, a 300-second timeout, zero retries and a 60-second retry delay. Set `timeout_seconds`, `max_retries` and `retry_delay_seconds` explicitly for long jobs. The seeded YouTube job uses 86400 seconds. Its handler accepts `{"profile":"audio"}`, `{"profile":"video"}` or `{}` for either. Disable the original unfiltered schedule when splitting downloads into separate schedules.
 
 ## Command reference
 

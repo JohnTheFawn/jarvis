@@ -5,7 +5,6 @@ const { setTimeout: sleep } = require('node:timers/promises');
 const db = require('../database');
 const migrate = require('../database/migrate');
 const { Settings, nextRun, Schedule } = require('../scheduler/models');
-const { register } = require('../scheduler/registry');
 const { claim, renew, finish, upcoming } = require('../scheduler/database');
 const startWorker = require('../scheduler/worker');
 const execute = require('../scheduler/execute');
@@ -36,7 +35,6 @@ test('scheduler coordination in PostgreSQL', async t => {
     }
   });
   await migrate();
-  await register(db, 'UTC');
   const job = async () => (await db.query('SELECT * FROM scheduled_jobs WHERE name = $1', [name])).rows[0];
   const history = async () => (await db.query('SELECT * FROM scheduled_job_runs ORDER BY id')).rows;
   const due = () => db.query("UPDATE scheduled_jobs SET next_run_at = NOW() - INTERVAL '2 hours' WHERE name = $1", [name]);
@@ -50,7 +48,7 @@ test('scheduler coordination in PostgreSQL', async t => {
     assert.equal((await job()).locked_by, null);
     assert.deepEqual(await history(), []);
     await db.query('UPDATE scheduled_jobs SET enabled = FALSE');
-    await register(db, 'America/New_York');
+    await migrate();
     assert.equal((await job()).enabled, false);
     assert.equal(await claim(name, 'Cereal Killer', true), null);
     await db.query('UPDATE scheduled_jobs SET enabled = TRUE WHERE name = $1', [name]);

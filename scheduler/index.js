@@ -3,7 +3,6 @@ const db = require('../database');
 const migrate = require('../database/migrate');
 const { createLogger } = require('../logger');
 const { Settings } = require('./models');
-const { register, handlers } = require('./registry');
 const { claim } = require('./database');
 const execute = require('./execute');
 const startWorker = require('./worker');
@@ -12,20 +11,19 @@ const log = createLogger('Scheduler', 'green');
 async function start(mode = 'both', name) {
   await migrate();
   const settings = mode === 'server' ? null : Settings.parse(process.env);
-  if (settings) await register(db, settings.SCHEDULER_TIMEZONE);
 
   if (mode === 'list') {
     const { rows } = await db.query(`
-      SELECT name, enabled, cron, timezone, next_run_at, last_run_at, locked_by
+      SELECT name, handler, parameters, enabled, cron, timezone, next_run_at, last_run_at, locked_by
       FROM scheduled_jobs ORDER BY name
     `);
     console.table(rows);
     return db.end();
   }
   if (mode === 'run') {
-    if (!handlers.has(name)) throw new Error('Expected a registered job name. See npm run jobs:list');
+    if (!name) throw new Error('Expected a job name. See npm run jobs:list');
     const job = await claim(name, randomUUID(), true);
-    if (!job) throw new Error('Job is disabled or already claimed');
+    if (!job) throw new Error('Job is missing, disabled or already claimed');
     const controller = new AbortController();
     const abort = () => controller.abort();
     process.once('SIGINT', abort);
@@ -51,7 +49,8 @@ async function start(mode = 'both', name) {
     process.off('SIGINT', shutdown);
     process.off('SIGTERM', shutdown);
     const closed = server && new Promise(resolve => server.close(resolve));
-    await Promise.all([closed, stop?.()]);
+    const manual = server && require('./routes').stopManualRuns();
+    await Promise.all([closed, stop?.(), manual]);
     await db.end();
   }
   process.once('SIGINT', shutdown);

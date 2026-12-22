@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Quick Bookmark
 // @namespace    local.youtube.quickbookmark
-// @version      1.1.0
+// @version      1.2.0
 // @description  Bookmark a single YouTube video in Jarvis with an audio or video profile.
 // @match        *://*.youtube.com/*
 // @noframes
@@ -16,7 +16,7 @@
     'use strict';
     // If using another hostname, add its @connect entry above.
     const CONFIG = {
-        endpoint: 'http://127.0.0.1:3000/youtube/bookmark',
+        endpoint: 'http://127.0.0.1:3000/api/youtube/bookmark',
         timeout: 10000
     };
 

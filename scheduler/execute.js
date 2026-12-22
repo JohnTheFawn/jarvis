@@ -9,6 +9,7 @@ function runTask(job, signal) {
     workerData: {
       name: job.name, scheduled_for: job.manual ? job.claimed_at : job.next_run_at,
       lock_token: job.lock_token,
+      handler: job.handler, parameters: job.parameters,
     },
   });
   let timeout;
