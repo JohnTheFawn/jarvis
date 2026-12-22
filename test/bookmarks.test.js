@@ -5,10 +5,8 @@ const path = require('node:path');
 const os = require('node:os');
 const { once } = require('node:events');
 const { randomUUID } = require('node:crypto');
-const { DatabaseSync } = require('node:sqlite');
 const db = require('../database');
 const migrate = require('../database/migrate');
-const { readBookmarks, importBookmarks } = require('../database/import-sqlite');
 const { YouTubeBookmark } = require('../modules/youtube/models');
 
 const bookmark = {
@@ -18,38 +16,12 @@ const bookmark = {
   upload_date: '1995-09-15T06:37:00-07:00', bookmarked_at: '1995-09-15T17:37:00.133Z',
 };
 
-function fixture(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-test-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const file = path.join(root, 'legacy.db');
-  const sqlite = new DatabaseSync(file);
-  try {
-    sqlite.exec(fs.readFileSync(path.join(__dirname, '../database/migrations/1797969448_create_youtube_bookmarks.sql'), 'utf8'));
-    sqlite.prepare(`INSERT INTO youtube_bookmarks
-      (video_id, url, title, tags, bookmarked_at, created_at, updated_at, download_status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'completed')`).run(
-      'GibsonCrash', 'https://example.com/gibson', 'The Gibson Needs a Reboot',
-      JSON.stringify(bookmark.tags), bookmark.bookmarked_at, bookmark.bookmarked_at, bookmark.bookmarked_at
-    );
-  } finally {
-    sqlite.close();
-  }
-  return file;
-}
-
-test('SQLite reader preserves download metadata and decodes tags', t => {
-  const [row] = readBookmarks(fixture(t));
-  assert.equal(row.download_status, 'completed');
-  assert.deepEqual(row.tags, bookmark.tags);
-  assert.equal(row.created_at, bookmark.bookmarked_at);
-});
-
 test('widget timestamps normalize to UTC and require an offset', () => {
   assert.equal(YouTubeBookmark.parse(bookmark).upload_date, '1995-09-15T13:37:00.000Z');
   assert.equal(YouTubeBookmark.safeParse({ ...bookmark, upload_date: '1995-09-15T12:00:00' }).success, false);
 });
 
-test('PostgreSQL bookmark API, migrations and import', async t => {
+test('PostgreSQL bookmark API and migrations', async t => {
   if (!process.env.PGDATABASE) return t.skip('Set PGDATABASE in .env to run PostgreSQL integration tests');
   const schema = 'jarvis_test_' + randomUUID().replaceAll('-', '');
   // Set the search path for every connection before opening the pool.
@@ -124,19 +96,14 @@ test('PostgreSQL bookmark API, migrations and import', async t => {
     assert.equal(saved.tags, null);
 
     await migrate();
-    const file = fixture(t);
-    const root = path.dirname(file);
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-test-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
     fs.writeFileSync(path.join(root, '9999999999_fail.sql'),
       'CREATE TABLE partial (id INTEGER); SELECT 1 / 0;');
     await assert.rejects(migrate(root), /division by zero/);
     assert.equal((await db.query("SELECT to_regclass('partial') AS name")).rows[0].name, null);
     const migrations = fs.readdirSync(path.join(__dirname, '../database/migrations')).filter(f => f.endsWith('.sql'));
     assert.equal((await db.query('SELECT * FROM schema_migrations')).rowCount, migrations.length);
-    assert.deepEqual(await importBookmarks(file), { inserted: 1, skipped: 0 });
-    assert.deepEqual(await importBookmarks(file), { inserted: 0, skipped: 1 });
-    const imported = (await list()).find(item => item.video_id === 'GibsonCrash');
-    assert.equal(imported.download_status, 'completed');
-    assert.deepEqual(imported.tags, bookmark.tags);
   } finally {
     server.close();
   }

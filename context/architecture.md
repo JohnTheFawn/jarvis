@@ -14,6 +14,6 @@ Follow the [YouTube module](modules/youtube.md) as a working example. Keep route
 
 ## Testing
 
-`npm test` uses `node:test`. Set `PGDATABASE` in the environment or local `.env` to enable the PostgreSQL integration test. It creates a unique schema, restricts the test pool to that schema and drops it afterwards. The HTTP server uses an ephemeral loopback port. SQLite import tests use a synthetic temporary file.
+`npm test` uses `node:test`. Set `PGDATABASE` in the environment or local `.env` to enable the PostgreSQL integration tests. Each suite creates a unique schema, restricts its pool to that schema and drops it afterwards. The HTTP server uses an ephemeral loopback port.
 
 The suite deliberately exercises an invalid response and a failing migration. Check the test summary when interpreting error logs.

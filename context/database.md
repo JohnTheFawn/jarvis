@@ -14,10 +14,6 @@ CREATE DATABASE jarvis OWNER jarvis;
 
 Copy [the example](../.env.example) to `.env` if it does not already exist. Set `PGPASSWORD` locally to the jarvis role password. Keep credentials out of Git. Run `npm test` and then `npm run migrate`.
 
-## Bringing over SQLite bookmarks
-
-Stop the old server before the final import. Run `npm run import:sqlite` to read `data/jarvis.db` in read-only mode, apply PostgreSQL migrations and insert the bookmarks in one statement. Existing video IDs are skipped. Compare counts and keep the original file as a backup. Normal operation uses only PostgreSQL.
-
 ## Schema changes
 
 1. Run `npm run migration:create -- add_example_column` with a descriptive name. The generator creates `database/migrations/<epoch_seconds>_<name>.sql`. Retry in the next second if the timestamp is taken.

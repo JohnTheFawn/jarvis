@@ -17,9 +17,9 @@ Use synthetic data in tests, documentation and demos. Whenever practical, make i
 Use a *Hackers* (1995) reference when a good one fits. If the punchline leaves the change unclear, explain it in the commit body. For example
 
 ```text
-Mess with the best, migrate like the rest
+Hack the clock
 
-Move Jarvis from SQLite to PostgreSQL and add a repeatable bookmark importer.
+Add a PostgreSQL-backed cron scheduler with execution history and retries.
 ```
 
 ## Validation and time

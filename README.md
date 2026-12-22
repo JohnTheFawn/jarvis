@@ -6,7 +6,7 @@ Jarvis is a local Node.js server for personal utilities. It saves YouTube bookma
 | --- | --- |
 | YouTube bookmarks | Save video metadata, reject duplicates and list bookmarks as JSON. The browser userscript lives outside this repository. |
 | Scheduler | Run cron jobs across workers with leases, retries, timeouts and execution history. The included Gibson check is a simulation. |
-| Database | Apply versioned SQL migrations, query PostgreSQL and import bookmarks from an older SQLite installation. |
+| Database | Apply versioned SQL migrations and query PostgreSQL. |
 
 Bookmarks start with a download status of `pending`. Offline video downloading is [planned](context/roadmap.md).
 
@@ -93,7 +93,7 @@ npm test
 npm start
 ```
 
-The PostgreSQL tests use disposable schemas. Without `PGDATABASE`, the integration tests are skipped. The SQLite import test may print an experimental API warning. The suite also deliberately logs a validation error and a timeout. Check the final test summary.
+The PostgreSQL tests use disposable schemas. Without `PGDATABASE`, the integration tests are skipped. The suite deliberately logs a validation error and a timeout. Check the final test summary.
 
 Startup applies pending migrations, registers missing jobs and starts the API and one worker. Open [GET /youtube/bookmarks](http://127.0.0.1:3000/youtube/bookmarks) in your browser. A fresh database returns `[]`. Press **Ctrl+C** to stop Jarvis.
 
@@ -155,9 +155,8 @@ Registration preserves existing database settings. The [scheduler guide](context
 | `npm run query -- "SELECT COUNT(*) FROM youtube_bookmarks"` | Run SQL against the configured database. This command can also write data. |
 | `npm run migration:create -- <name>` | Generate a timestamped SQL file in [database/migrations](database/migrations) |
 | `npm run migrate` | Apply pending migrations without starting the server |
-| `npm run import:sqlite` | Import legacy bookmarks from `data/jarvis.db`, skipping existing video IDs |
 
-For a legacy import, stop the old server first and keep the SQLite file as a backup. See the [database guide](context/database.md) for the migration workflow.
+See the [database guide](context/database.md) for the migration workflow.
 
 ## Project layout
 

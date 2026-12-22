@@ -1,4 +1,4 @@
--- Convert the original text columns before importing any SQLite rows.
+-- Use native PostgreSQL timestamps and tag arrays.
 ALTER TABLE youtube_bookmarks
     ALTER COLUMN upload_date TYPE TIMESTAMPTZ USING upload_date::timestamptz,
     ALTER COLUMN bookmarked_at TYPE TIMESTAMPTZ USING bookmarked_at::timestamptz,

@@ -15,7 +15,6 @@
     "jobs:run": "node scheduler run",
     "test": "node --test",
     "query": "node database/query.js",
-    "import:sqlite": "node database/import-sqlite.js",
     "migrate": "node database/migrate.js",
     "migration:create": "node database/create-migration.js"
   },
