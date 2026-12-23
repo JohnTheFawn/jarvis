@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>YouTube · Jarvis</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <link rel="stylesheet" href="youtube.css">
+  <script type="module" src="youtube.js"></script>
+</head>
+<body>
+<header></header>
+<main class="wrap">
+  <div class="hero">
+    <div><h1>YouTube</h1><p>Browse bookmarks and manage downloads.</p></div>
+    <button id="refresh"><i data-icon="refresh"></i>Refresh</button>
+  </div>
+  <p hidden id="stale" role="alert"></p>
+  <section class="stats" aria-label="Library statistics">
+    <div><i data-icon="layers"></i><span>Bookmarks</span><strong id="total">—</strong><small>All time</small></div>
+    <div class="cyan"><i data-icon="clock"></i><span>Pending</span><strong id="pending">—</strong><small id="active"></small></div>
+    <div class="green"><i data-icon="check"></i><span>Downloaded</span><strong id="completed">—</strong><small>All time</small></div>
+    <div class="red"><i data-icon="error"></i><span>Failed</span><strong id="failed">—</strong><small>Needs review</small></div>
+  </section>
+  <section class="panel">
+    <div class="toolbar">
+      <h2>Library <span id="count"></span></h2>
+      <label class="search"><i data-icon="search"></i><input id="search" type="search" maxlength="250" placeholder="Title, channel or video ID" aria-label="Search library"></label>
+      <select id="profile" aria-label="Filter by profile">
+        <option value="">All profiles</option><option value="video">Video</option><option value="audio">Audio</option>
+      </select>
+      <select id="status" aria-label="Filter by status">
+        <option value="">All statuses</option><option value="pending">Pending</option><option value="downloading">Downloading</option>
+        <option value="completed">Downloaded</option><option value="failed">Failed</option><option value="skipped">Skipped</option>
+      </select>
+      <select id="sort" aria-label="Sort by">
+        <option value="bookmarked_at">Bookmarked</option><option value="upload_date">Uploaded</option>
+        <option value="duration">Duration</option><option value="title">Title</option>
+      </select>
+      <button id="order" aria-label="Sort ascending" title="Sort ascending">↓</button>
+    </div>
+    <div class="scroll">
+      <table aria-label="Bookmarks">
+        <thead><tr><th>Video</th><th>Profile</th><th>Duration</th><th>Status</th><th id="date">Bookmarked</th><th>Actions</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="6">Loading bookmarks…</td></tr></tbody>
+      </table>
+    </div>
+    <footer><span id="page"></span><button id="previous" disabled>Previous</button><button id="next" disabled>Next</button></footer>
+  </section>
+</main>
+<dialog id="detail" aria-labelledby="heading">
+  <div class="toolbar"><h2 id="heading">Bookmark</h2><button id="close" aria-label="Close"><i data-icon="close"></i></button></div>
+  <div class="body" id="content"></div>
+  <footer>
+    <button id="remove">Remove bookmark</button>
+    <button id="switch"></button>
+    <button id="retry" class="primary">Retry</button>
+  </footer>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

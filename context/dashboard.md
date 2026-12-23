@@ -1,6 +1,8 @@
 # Dashboard design
 
-The scheduler will be the first page. The visual reference is the Gibson cityscape in *Hackers* (1995). Use the rhythm of illuminated towers and thin orange connections in a modern dark interface. The API is implemented. The browser UI is a separate phase.
+The root URL redirects to [the scheduler](../public/scheduler/index.html) at `/scheduler/`. The visual reference is the Gibson cityscape in *Hackers* (1995). Use the rhythm of illuminated towers and thin orange connections in a modern dark interface. Shared styles live in `public/css/common.css`.
+
+The [YouTube library](../public/youtube/index.html) uses a wireframe waveform. Both pages import `public/js/common.js` for navigation, icons and DOM helpers. Shared dashboard layout lives in `public/css/dashboard.css`. Set the page’s `--illustration` to a root-relative URL so it resolves from the shared stylesheet.
 
 ## Palette
 

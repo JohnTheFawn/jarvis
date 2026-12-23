@@ -37,6 +37,19 @@ test('dashboard API and existing schedule upgrade', async t => {
   await once(server, 'listening');
   t.after(() => server.close());
   const base = 'http://127.0.0.1:' + server.address().port;
+  const page = await fetch(base);
+  assert.equal(page.url, base + '/scheduler/');
+  assert.match(await page.text(), /<h1>Scheduler<\/h1>/);
+  const assets = [
+    'scheduler/scheduler.js', 'scheduler/scheduler.css', 'scheduler/skyline.svg',
+    'youtube/', 'youtube/youtube.js', 'youtube/youtube.css', 'youtube/waveform.svg',
+    'js/common.js', 'css/dashboard.css', 'css/common.css', 'mark.svg',
+  ];
+  for (const asset of assets) {
+    const response = await fetch(base + '/' + asset);
+    assert.equal(response.status, 200, asset);
+    assert.ok((await response.text()).length > 0);
+  }
   const request = async (route, method = 'GET', body, expected = 200, headers = {}) => {
     const response = await fetch(base + '/api/scheduler' + route, {
       method, headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),

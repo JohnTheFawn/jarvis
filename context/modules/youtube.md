@@ -2,6 +2,8 @@
 
 The [browser userscript](../../modules/youtube/quick-bookmark.user.js) sends snake_case JSON with `GM_xmlhttpRequest` to `http://127.0.0.1:3000/api/youtube/bookmark`. Keep the script in sync with the API and bump its version when changing it. The installed browser copy must be updated separately.
 
+The [library](../../public/youtube/index.html) uses the paginated `/api/youtube/library` and `/api/youtube/stats` routes. Keep the original array response for `GET /api/youtube/bookmarks`. The new management routes use the shared loopback and origin checks after the widget route. Keep status checks in SQL mutations so a worker cannot claim a bookmark between a check and an edit. Removing a bookmark never removes local files.
+
 ## POST /api/youtube/bookmark
 
 Minimal example using synthetic data

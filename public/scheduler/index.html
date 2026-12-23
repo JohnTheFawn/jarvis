@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Scheduler · Jarvis</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <link rel="stylesheet" href="scheduler.css">
+  <script type="module" src="scheduler.js"></script>
+</head>
+<body>
+<header></header>
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <h1>Scheduler</h1>
+      <p>Manage jobs and monitor execution history.</p>
+    </div>
+    <button class="primary" id="create" disabled><i data-icon="plus"></i>New job</button>
+  </div>
+  <p hidden id="stale" role="alert"></p>
+  <section class="stats" aria-label="Scheduler statistics">
+    <div><i data-icon="layers"></i><span>Total jobs</span><strong id="total">—</strong><small id="enabled"></small></div>
+    <div class="cyan"><i data-icon="pulse"></i><span>Running</span><strong id="running">—</strong><small>Now</small></div>
+    <div class="green"><i data-icon="check"></i><span>Completed</span><strong id="completed">—</strong><small>Last 24h</small></div>
+    <div class="red"><i data-icon="error"></i><span>Failed</span><strong id="failed">—</strong><small>Last 24h</small></div>
+  </section>
+  <section class="panel">
+    <div class="toolbar">
+      <h2>Scheduled jobs <span id="count"></span></h2>
+      <label class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="Search jobs…" aria-label="Search jobs"></label>
+      <button id="refresh" title="Refresh dashboard" aria-label="Refresh dashboard"><i data-icon="refresh"></i></button>
+    </div>
+    <div class="scroll">
+      <table aria-label="Scheduled jobs">
+        <thead><tr><th>Job name</th><th>Status</th><th>Schedule</th><th>Next run</th><th>Last run</th><th>Enabled</th><th>Actions</th></tr></thead>
+        <tbody id="jobs"><tr><td colspan="7">Loading jobs…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="toolbar">
+      <h2>Execution history</h2>
+      <select id="jobFilter" aria-label="Filter by job"><option value="">All jobs</option></select>
+      <select id="status" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        <option value="completed">Completed</option><option value="running">Running</option>
+        <option value="failed">Failed</option><option value="timed_out">Timed out</option>
+        <option value="interrupted">Interrupted</option>
+      </select>
+      <button id="filters" title="More filters" aria-label="More filters" aria-expanded="false" aria-controls="extra"><i data-icon="filter"></i></button>
+    </div>
+    <form id="extra" hidden>
+      <label>Trigger<select name="manual"><option value="">All triggers</option><option value="false">Scheduled</option><option value="true">Manual</option></select></label>
+      <label>From<input name="from" type="datetime-local"></label>
+      <label>Until<input name="to" type="datetime-local"></label>
+      <label>Worker ID<input name="worker_id"></label>
+      <button type="reset">Clear all</button>
+      <button class="primary">Apply</button>
+    </form>
+    <div class="scroll">
+      <table aria-label="Execution history">
+        <thead><tr><th>Run ID</th><th>Job name</th><th>Status</th><th>Trigger</th><th>Started</th><th>Duration</th><th aria-label="View"></th></tr></thead>
+        <tbody id="runs"><tr><td colspan="7">Loading runs…</td></tr></tbody>
+      </table>
+    </div>
+    <footer><span id="page"></span><button id="previous" disabled>Previous</button><button id="next" disabled>Next</button></footer>
+  </section>
+</main>
+<dialog id="detail" aria-labelledby="heading">
+  <div class="toolbar"><h2 id="heading"></h2><button data-close aria-label="Close"><i data-icon="close"></i></button></div>
+  <div class="body" id="content"></div>
+</dialog>
+<dialog id="editor" aria-labelledby="editorTitle">
+  <div class="toolbar"><h2 id="editorTitle"></h2><button data-close aria-label="Close"><i data-icon="close"></i></button></div>
+  <form id="jobForm">
+    <div class="body">
+      <label>Job name<input name="name" required maxlength="160" placeholder="Gibson integrity check"></label>
+      <label>Description<input name="description" maxlength="2000" placeholder="Optional"></label>
+      <label>Handler<select name="handler" required></select></label>
+      <small id="hint"></small>
+      <div id="parameters"></div>
+      <div class="pair">
+        <label>Cron expression<input name="cron" required maxlength="200" value="* * * * *" spellcheck="false"></label>
+        <label>Time zone<input name="timezone" list="zones" required value="America/New_York"></label>
+      </div>
+      <datalist id="zones"></datalist>
+      <div id="preview" aria-live="polite"></div>
+      <div class="pair">
+        <label>Timeout (s)<input name="timeout_seconds" type="number" min="1" max="2147483" required value="300"></label>
+        <label>Max retries<input name="max_retries" type="number" min="0" required value="0"></label>
+        <label>Retry delay (s)<input name="retry_delay_seconds" type="number" min="1" max="2147483" required value="60"></label>
+      </div>
+      <label class="check"><input name="enabled" type="checkbox" checked>Enabled</label>
+      <p class="error" role="alert" id="formError"></p>
+    </div>
+    <footer><button type="button" data-close>Cancel</button><button class="primary" id="save">Save job</button></footer>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

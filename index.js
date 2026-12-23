@@ -6,6 +6,7 @@ const app = express();
 
 app.use(express.json());
 app.use('/api', require('./api'));
+app.get('/', (req, res) => res.redirect('/scheduler/'));
 app.use(express.static(require('node:path').join(__dirname, 'public')));
 
 app.use((error, req, res, next) => {

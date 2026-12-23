@@ -8,13 +8,21 @@ Jarvis is a local Node.js server for personal utilities. It saves YouTube bookma
 | Scheduler | Run cron jobs across workers with leases, retries, timeouts and execution history. The included Gibson check is a simulation. |
 | Database | Apply versioned SQL migrations and query PostgreSQL. |
 
-**Starting a worker enables automatic downloads of pending bookmarks.** Use `npm run server` for the API alone. See [YouTube downloads](#youtube-downloads) before starting a worker with an existing collection.
+**Starting a worker enables automatic downloads of pending bookmarks.** Use `npm run server` for the dashboard and API without a worker. See [YouTube downloads](#youtube-downloads) before starting a worker with an existing collection.
 
-## Dashboard design
+## Scheduler dashboard
 
-The [scheduler API](#scheduler-api) is ready for a browser dashboard. The UI is planned for the next phase. The visual reference is the Gibson cityscape from *Hackers* (1995). Picture dark graphite surfaces, thin amber lines, and compact tables with monospace timestamps. Soft cyan, green, gold and coral will mark running, successful, retrying and failed jobs alongside explicit text labels.
+Open [Scheduler](http://127.0.0.1:3000/scheduler/) after starting the server. The root URL redirects here. Choose **New job** to select a handler, preview the next five cron occurrences and configure retries. Select a job to inspect its schedule or an execution to see its result or error. Times display in your browser’s time zone. Hover over a timestamp for UTC.
 
-The [design notes](context/dashboard.md) include the full palette, layout and interaction plan. Pages will use vanilla HTML, CSS and JavaScript with same-origin HTTP polling.
+**Run now** executes an enabled job after confirmation, even in server-only mode. Try `gibson.check_integrity` for a simulation. The dashboard polls the [scheduler API](#scheduler-api) every five seconds while visible. “API connected” confirms server reachability only.
+
+The [design notes](context/dashboard.md) cover the Gibson skyline inspired by *Hackers* (1995), the palette and layout. The page uses vanilla HTML, CSS and JavaScript with no build step.
+
+## YouTube library
+
+Open [YouTube](http://127.0.0.1:3000/youtube/) to search by title, channel or video ID. Filter by profile or status and sort by title, duration, upload date or bookmark date. The library shows 25 bookmarks per page. Thumbnail requests go directly to YouTube as images come into view.
+
+Select a row to inspect metadata, download attempts, errors and the local file path. **Retry** resets a failed bookmark to pending for the next eligible worker run. Changing a failed bookmark’s profile leaves it failed until you choose **Retry**. Removing a bookmark keeps downloaded files on disk.
 
 ## Windows 11 setup
 
@@ -164,12 +172,18 @@ Invoke-RestMethod 'http://127.0.0.1:3000/api/youtube/bookmarks' | ConvertTo-Json
 | --- | --- |
 | `POST /api/youtube/bookmark` | Requires `video_id`, `url`, `title`, `bookmarked_at` and `download_profile`. Returns 201 on creation, 400 for invalid input or 409 for an existing video ID. Duplicates leave the original record untouched. |
 | `GET /api/youtube/bookmarks` | Returns all bookmarks as an array, including download status and timestamps. |
+| `GET /api/youtube/library` | Returns `{ items, total }`. Accepts `q`, `profile`, `status`, `sort`, `direction`, `limit` and `offset`. |
+| `GET /api/youtube/stats` | Returns library counts across all pages. |
+| `GET /api/youtube/bookmarks/:id` | Looks up a bookmark by video ID. |
+| `PATCH /api/youtube/bookmarks/:id` | Updates `download_profile` for pending, failed or skipped bookmarks. |
+| `POST /api/youtube/bookmarks/:id/retry` | Clears the error, attempts and retry delay on a failed bookmark. |
+| `DELETE /api/youtube/bookmarks/:id` | Removes the record. Returns 409 during an active download. |
 
 Set `download_profile` to `audio` or `video`. Send a single video URL without a playlist in `url`. Use snake_case fields and include a UTC offset or `Z` on timestamps. Jarvis normalizes timestamps to UTC. See the [YouTube notes](context/modules/youtube.md) for optional fields.
 
 ## Scheduler
 
-The enabled `gibson.check_integrity` demo runs every minute while a worker is active. It logs a fictional result and writes an execution record. It makes no external requests. Use `npm run server` to run only the API.
+The enabled `gibson.check_integrity` demo runs every minute while a worker is active. It logs a fictional result and writes an execution record. It makes no external requests. Use `npm run server` to serve the dashboards and API without a worker.
 
 Workers poll at startup and look ahead one polling interval. They claim jobs in PostgreSQL only when due. After downtime, an overdue job runs once. A long-running job skips occurrences that passed during execution and resumes at the next cron time.
 
@@ -224,7 +238,7 @@ New jobs default to enabled, New York time, a 300-second timeout, zero retries a
 | Command | Purpose |
 | --- | --- |
 | `npm start` | Start the API and scheduler together |
-| `npm run server` | Start the API alone |
+| `npm run server` | Start the dashboard and API without a worker |
 | `npm run worker` | Start a standalone scheduler worker |
 | `npm run jobs:list` | List registered schedules |
 | `npm run jobs:run -- <name>` | Run an enabled, available job immediately |

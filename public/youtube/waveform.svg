@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 144" fill="none">
+  <defs>
+    <linearGradient id="heat">
+      <stop stop-color="#ff8424" stop-opacity="0"/>
+      <stop offset=".34" stop-color="#ff8424"/>
+      <stop offset=".65" stop-color="#ffb66e"/>
+      <stop offset="1" stop-color="#ff8424" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M0 24V0H24" stroke="#ff9434" opacity=".13"/></pattern>
+    <path id="wave" d="M0 72 Q70 72 100 66 T150 77 C190 108 202 15 234 63 S274 134 309 53 S352 16 398 74 S444 128 490 56 S538 48 564 72 S605 103 642 65 S676 84 712 73 Q745 68 800 72"/>
+    <g id="mesh" stroke="url(#heat)" stroke-width=".85">
+      <use href="#wave" transform="translate(0 0) scale(.92 1.00)" opacity="1.00"/>
+      <use href="#wave" transform="translate(4 4.32) scale(.92 0.94)" opacity="0.95"/>
+      <use href="#wave" transform="translate(8 8.64) scale(.92 0.88)" opacity="0.90"/>
+      <use href="#wave" transform="translate(12 12.96) scale(.92 0.82)" opacity="0.85"/>
+      <use href="#wave" transform="translate(16 17.28) scale(.92 0.76)" opacity="0.80"/>
+      <use href="#wave" transform="translate(20 21.6) scale(.92 0.70)" opacity="0.75"/>
+      <use href="#wave" transform="translate(24 25.92) scale(.92 0.64)" opacity="0.70"/>
+      <use href="#wave" transform="translate(28 30.240000000000002) scale(.92 0.58)" opacity="0.65"/>
+      <use href="#wave" transform="translate(32 34.56) scale(.92 0.52)" opacity="0.60"/>
+      <use href="#wave" transform="translate(36 38.88) scale(.92 0.46)" opacity="0.55"/>
+      <use href="#wave" transform="translate(40 43.2) scale(.92 0.40)" opacity="0.50"/>
+      <use href="#wave" transform="translate(44 47.52) scale(.92 0.34)" opacity="0.45"/>
+      <use href="#wave" transform="translate(48 51.84) scale(.92 0.28)" opacity="0.40"/>
+      <use href="#wave" transform="translate(52 56.160000000000004) scale(.92 0.22)" opacity="0.35"/>
+      <use href="#wave" transform="translate(56 60.480000000000004) scale(.92 0.16)" opacity="0.30"/>
+      <use href="#wave" transform="translate(60 64.80000000000001) scale(.92 0.10)" opacity="0.25"/>
+    </g>
+  </defs>
+  <rect width="800" height="144" fill="url(#grid)"/>
+  <use href="#mesh"/><use href="#mesh" transform="translate(800 144) rotate(180)" opacity=".72"/>
+  <path stroke="url(#heat)" d="M0 72H800"/>
+</svg>

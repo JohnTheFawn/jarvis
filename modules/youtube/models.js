@@ -41,8 +41,23 @@ const YouTubeBookmarkResponse = YouTubeBookmark.extend({
 }).required();
 
 const YouTubeBookmarksResponse = z.array(YouTubeBookmarkResponse);
+const LibraryQuery = z.strictObject({
+  q: z.string().trim().max(250).optional(),
+  status: YouTubeBookmarkResponse.shape.download_status.optional(),
+  profile: DownloadProfile.optional(),
+  sort: z.enum(['bookmarked_at', 'upload_date', 'duration', 'title']).default('bookmarked_at'),
+  direction: z.enum(['asc', 'desc']).default('desc'),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  offset: z.coerce.number().int().min(0).max(2147483647).default(0),
+});
+const LibraryPage = z.object({ items: YouTubeBookmarksResponse, total: z.int() });
+const LibraryStats = z.object({
+  total: z.int(), pending: z.int(), downloading: z.int(), completed: z.int(), failed: z.int(),
+});
+const ProfileUpdate = z.strictObject({ download_profile: DownloadProfile });
 
 module.exports = {
+  LibraryQuery, LibraryPage, LibraryStats, ProfileUpdate,
   DownloadProfile,
   YouTubeBookmark,
   YouTubeChannel,

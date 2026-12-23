@@ -112,6 +112,49 @@ test('PostgreSQL bookmark API and migrations', async t => {
     assert.equal(saved.channel, null);
     assert.equal(saved.tags, null);
 
+    const api = url.slice(0, -'bookmark'.length);
+    const item = url + 's/' + second.video_id;
+    const page = async query => (await fetch(api + 'library?' + query)).json();
+    assert.deepEqual(await page('limit=1'), { total: 2, items: [saved] });
+    assert.equal((await page('offset=1&limit=1')).items[0].video_id, bookmark.video_id);
+    assert.equal((await page('offset=2')).total, 2);
+    assert.equal((await page('q=PANTRY&status=completed&profile=audio')).total, 1);
+    assert.equal((await page('q=toaster&profile=audio')).total, 0);
+    assert.equal((await page('q=acidburn404')).total, 1);
+    assert.equal((await page('sort=title&direction=asc')).items[0].video_id, second.video_id);
+    assert.equal((await fetch(api + 'library?sort=invalid')).status, 400);
+    assert.deepEqual(await (await fetch(api + 'stats')).json(),
+      { total: 2, pending: 1, downloading: 0, failed: 0, completed: 1 });
+    assert.deepEqual(await (await fetch(item)).json(), saved);
+    const patch = download_profile => fetch(item, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ download_profile }),
+    });
+    const retry = () => fetch(item + '/retry', { method: 'POST' });
+    const remove = () => fetch(item, { method: 'DELETE' });
+    assert.equal((await patch('playlist')).status, 400);
+    assert.equal((await (await patch('audio')).json()).download_profile, 'audio');
+    assert.equal((await retry()).status, 409);
+    assert.equal((await fetch(item, { method: 'DELETE', headers: { Origin: 'https://example.org' } })).status, 403);
+    const setStatus = status => db.query(`
+      UPDATE youtube_bookmarks SET download_status=$1, download_attempts=3,
+        download_error='The Gibson ate the cookies', retry_at=NOW() WHERE video_id=$2
+    `, [status, second.video_id]);
+    await setStatus('downloading');
+    assert.equal((await remove()).status, 409);
+    assert.equal((await patch('video')).status, 409);
+    await setStatus('completed');
+    assert.equal((await patch('video')).status, 409);
+    await setStatus('failed');
+    const queued = await (await retry()).json();
+    assert.equal(queued.download_status, 'pending');
+    assert.equal(queued.download_attempts, 0);
+    assert.equal(queued.download_error, null);
+    assert.equal(queued.retry_at, null);
+    assert.equal((await remove()).status, 204);
+    assert.equal((await remove()).status, 404);
+    assert.equal((await fetch(item)).status, 404);
+
     await migrate();
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-test-'));
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));

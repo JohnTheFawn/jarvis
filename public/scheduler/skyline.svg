@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 900 160">
+  <defs>
+    <pattern id="grid" width="64" height="24" patternUnits="userSpaceOnUse">
+      <path d="M0 12 32 0 64 12 32 24Z" fill="none" stroke="#b86227" stroke-width=".6"/>
+    </pattern>
+    <pattern id="floors" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path d="M0 0H6V6" fill="none" stroke="#d57432" stroke-width=".55"/>
+    </pattern>
+    <linearGradient id="fade" x2="0" y2="1"><stop stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="white"/></linearGradient>
+    <mask id="ground"><rect width="900" height="160" fill="url(#fade)"/></mask>
+    <g id="tower" stroke="#db712e" stroke-width=".8" stroke-linejoin="round">
+      <path fill="#141315" d="M-24 0v-68l24-9 24 9V0L0 9Z"/>
+      <path fill="url(#floors)" transform="skewY(20.56)" d="M-24 9V-59H0V9Z"/>
+      <path fill="url(#floors)" opacity=".55" transform="skewY(-20.56)" d="M0 9V-59H24V9Z"/>
+      <path fill="#522914" d="M-24-68 0-77 24-68 0-59Z"/>
+      <path stroke="#ff994d" d="M0-59V9m-24-67 24 9 24-9" fill="none"/>
+      <path stroke="#ffb87d" d="M-17-58v4m5 8v4M6-42v5m5-14v4M-5-12v4M16-18v5"/>
+    </g>
+    <g id="cluster">
+      <use xlink:href="#tower" transform="translate(-49 1) scale(.68 .42)"/>
+      <use xlink:href="#tower" transform="translate(-19 -10) scale(.66 .82)"/>
+      <use xlink:href="#tower" transform="translate(18 -9) scale(.86 .55)"/>
+      <use xlink:href="#tower" transform="translate(-9 9) scale(.7 .27)"/>
+      <use xlink:href="#tower" transform="translate(35 9) scale(.8 .37)"/>
+    </g>
+  </defs>
+  <g mask="url(#ground)" opacity=".72">
+    <rect width="900" height="160" fill="url(#grid)"/>
+    <path stroke="#ff8a32" stroke-width="1.3" fill="none" d="M20 160 224 84l96 36 160-60 160 60 130-49M205 175l211-79 96 36 96-36 186 70M520 165l152-57 128 48"/>
+  </g>
+  <g opacity=".5">
+    <use xlink:href="#cluster" x="247" y="112"/>
+    <use xlink:href="#cluster" x="384" y="93"/>
+    <use xlink:href="#cluster" x="593" y="87"/>
+    <use xlink:href="#cluster" x="721" y="113"/>
+  </g>
+  <g opacity=".86">
+    <use xlink:href="#cluster" transform="translate(309 136) scale(.85 .67)"/>
+    <use xlink:href="#tower" transform="translate(398 128) scale(1.05 .98)"/>
+    <use xlink:href="#tower" transform="translate(456 115) scale(.9 1.28)"/>
+    <use xlink:href="#tower" transform="translate(511 127) scale(1.22 .9)"/>
+    <use xlink:href="#cluster" transform="translate(441 146) scale(.65 .55)"/>
+    <use xlink:href="#cluster" transform="translate(585 137) scale(.92 .72)"/>
+    <use xlink:href="#tower" transform="translate(664 123) scale(1 1.02)"/>
+    <use xlink:href="#cluster" transform="translate(695 149) scale(.72 .52)"/>
+  </g>
+  <path fill="none" stroke="#f58b40" opacity=".75" d="M456 15V5M398 52V26M664 44V31M312 88V70"/>
+  <g fill="#ffc08a"><circle cx="456" cy="5" r="1.7"/><circle cx="398" cy="26" r="1.6"/><circle cx="664" cy="31" r="1.4"/><circle cx="312" cy="70" r="1.5"/><circle cx="512" cy="132" r="2"/><circle cx="224" cy="84" r="2"/></g>
+</svg>
