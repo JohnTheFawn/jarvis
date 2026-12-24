@@ -1,3 +1,8 @@
+/**
+ * Find a page control by ID.
+ * @param {string} id
+ * @returns {HTMLElement|null}
+ */
 const $ = id => document.getElementById(id);
 const paths = {
   external:'M14 3h7v7M21 3L10 14M10 5H4v15h15v-6',
@@ -17,6 +22,11 @@ const paths = {
   cube:'M12 2 3 7v10l9 5 9-5V7z M3 7l9 5 9-5m-9 5v10',
 };
 
+/**
+ * Build a local SVG icon.
+ * @param {string} name - Icon key
+ * @returns {SVGSVGElement}
+ */
 function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -41,22 +51,60 @@ for (const link of document.querySelectorAll('nav a')) {
 }
 document.querySelectorAll('[data-icon]').forEach(i => i.replaceWith(icon(i.dataset.icon)));
 
+/**
+ * Create an element with safe text or nodes.
+ * @template {keyof HTMLElementTagNameMap} K
+ * @param {K} tag - Element name
+ * @param {string} cls - CSS classes
+ * @param {...(Node|string|number)} children - Content
+ * @returns {HTMLElementTagNameMap[K]}
+ */
 function el(tag, cls, ...children) {
   const node = document.createElement(tag);
   node.className = cls;
   node.append(...children);
   return node;
 }
+/**
+ * Build a table cell.
+ * @param {...(Node|string|number)} children - Cell content
+ * @returns {HTMLTableCellElement}
+ */
 const cell = (...children) => el('td', '', ...children);
+/**
+ * Render secondary text.
+ * @param {string} text
+ * @returns {HTMLElement}
+ */
 const small = text => el('small', '', text);
+/**
+ * Render monospaced text.
+ * @param {string} text
+ * @returns {HTMLSpanElement}
+ */
 const mono = text => el('span', 'mono', text);
+/**
+ * Convert a snake_case value to a label.
+ * @param {string} value
+ * @returns {string}
+ */
 const label = value => value[0].toUpperCase() + value.slice(1).replaceAll('_', ' ');
+/**
+ * Build a status badge.
+ * @param {string} status - Status key
+ * @returns {HTMLSpanElement}
+ */
 const badge = status => el('span', 'badge ' + status, label(status));
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23',
 });
 const clockFormat = new Intl.DateTimeFormat(undefined, { timeStyle:'medium', hourCycle:'h23' });
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+/**
+ * Show local time with a UTC tooltip.
+ * @param {string|null} value - UTC timestamp
+ * @returns {HTMLTimeElement|string}
+ */
 function timestamp(value) {
   if (!value) return '—';
   const time = el('time', 'mono', dateFormat.format(new Date(value)));
@@ -64,6 +112,10 @@ function timestamp(value) {
   return time;
 }
 let toastTimer;
+/**
+ * Show a temporary message.
+ * @param {string} message
+ */
 function notify(message) {
   const node = $('toast');
   node.textContent = message;
@@ -71,6 +123,14 @@ function notify(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => node.hidden = true, 4500);
 }
+/**
+ * Build a labeled action button.
+ * @param {Node|string} content - Label or icon
+ * @param {string} title - Accessible name
+ * @param {(event: MouseEvent) => void} action - Click handler
+ * @param {string} [cls] - CSS classes
+ * @returns {HTMLButtonElement}
+ */
 function button(content, title, action, cls = '') {
   const btn = el('button', cls, content);
   btn.title = title;

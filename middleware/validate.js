@@ -1,3 +1,9 @@
+/**
+ * Parse the request body or send HTTP 400.
+ * @param {import('zod').ZodType} model - Body schema
+ * @param {string} [error] - Error code
+ * @returns {import('express').RequestHandler}
+ */
 function validate(model, error = 'INVALID_BODY') {
   return (req, res, next) => {
     const result = model.safeParse(req.body);

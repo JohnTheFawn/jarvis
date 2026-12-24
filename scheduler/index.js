@@ -8,6 +8,12 @@ const execute = require('./execute');
 const startWorker = require('./worker');
 const log = createLogger('Scheduler', 'green');
 
+/**
+ * Apply migrations and start the selected service or command.
+ * @param {string} [mode] - Startup mode
+ * @param {string} [name] - Manual job name
+ * @returns {Promise<void>}
+ */
 async function start(mode = 'both', name) {
   await migrate();
   const settings = mode === 'server' ? null : Settings.parse(process.env);
@@ -25,6 +31,7 @@ async function start(mode = 'both', name) {
     const job = await claim(name, randomUUID(), true);
     if (!job) throw new Error('Job is missing, disabled or already claimed');
     const controller = new AbortController();
+    /** Cancel the manual run. */
     const abort = () => controller.abort();
     process.once('SIGINT', abort);
     process.once('SIGTERM', abort);
@@ -45,6 +52,10 @@ async function start(mode = 'both', name) {
     createLogger('Jarvis').success('Listening on', 'http://127.0.0.1:3000');
   }
   const stop = mode === 'server' ? null : startWorker(settings);
+  /**
+   * Stop accepting work and close the database.
+   * @returns {Promise<void>}
+   */
   async function shutdown() {
     process.off('SIGINT', shutdown);
     process.off('SIGTERM', shutdown);
@@ -57,6 +68,11 @@ async function start(mode = 'both', name) {
   process.once('SIGTERM', shutdown);
 }
 
+/**
+ * Run the CLI and report startup failures.
+ * @param {string} [mode] - Startup mode
+ * @param {string} [name] - Manual job name
+ */
 function main(mode, name) {
   start(mode, name).catch(async error => {
     log.error('Startup or command failed:', error.message);

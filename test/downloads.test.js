@@ -31,6 +31,10 @@ test('inactivity timeout tolerates advancing bytes and silent file growth, then 
   process.env.YOUTUBE_IDLE_TIMEOUT_SECONDS = '1';
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-test-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  /**
+   * Run a simulated downloader.
+   * @param {string} script - Node source
+   */
   const run = script => runCommand({
     executable: process.execPath, args: ['-e', script, path.join(directory, '[' + id + '].part')],
     directory, id,
@@ -58,7 +62,9 @@ test('downloads retry per bookmark, recover interruptions and fence stale owners
     finally { await db.end(); }
   });
   await migrate();
+  /** Claim the test job manually. */
   const take = () => claim(name, 'Crash Override', true);
+  /** Read the stored download state. */
   const read = async () => (await db.query('SELECT * FROM youtube_bookmarks')).rows[0];
   await db.query(`INSERT INTO youtube_bookmarks (video_id, title, url, download_profile, bookmarked_at)
     VALUES ($1, 'Hack the Pantry', 'https://www.youtube.com/watch?v=ZeroCool404', 'audio', NOW())`, [id]);

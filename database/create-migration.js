@@ -3,6 +3,11 @@ const log = createLogger('Database', 'magenta');
 const fs = require('node:fs');
 const path = require('node:path');
 
+/**
+ * Create a timestamped SQL file.
+ * @param {string} title - Migration name
+ * @throws {Error} Invalid name or duplicate timestamp.
+ */
 function createMigration(title) {
   const name = title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
   if (!name) throw new Error('Usage: npm run migration:create -- <name>');

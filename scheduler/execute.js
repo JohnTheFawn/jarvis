@@ -4,6 +4,15 @@ const { renew, finish, leaseSeconds } = require('./database');
 const log = createLogger('Scheduler', 'green');
 
 // A separate thread keeps CPU-bound handlers from blocking polls or heartbeats.
+/** @import { ClaimedJob, NextJob } from './database' */
+/** @typedef {{status: import('./types').RunStatus, result?: unknown, error?: string}} Outcome */
+
+/**
+ * Run a handler in a thread while renewing its lease.
+ * @param {ClaimedJob} job
+ * @param {AbortSignal} [signal] - Shutdown signal
+ * @returns {Promise<Outcome>}
+ */
 function runTask(job, signal) {
   const worker = new Worker(require.resolve('./task'), {
     workerData: {
@@ -16,6 +25,7 @@ function runTask(job, signal) {
   let heartbeat;
   let stop;
   const outcome = new Promise(resolve => {
+    /** Mark the run interrupted on shutdown. */
     stop = () => resolve({ status: 'interrupted', error: 'Worker shutdown' });
     signal?.addEventListener('abort', stop, { once: true });
     if (signal?.aborted) stop();
@@ -51,8 +61,15 @@ function runTask(job, signal) {
   });
 }
 
+/**
+ * Run a claimed job and persist its outcome.
+ * @param {ClaimedJob} job
+ * @param {AbortSignal} [signal] - Shutdown signal
+ * @returns {Promise<{next: NextJob|null, success: boolean}>}
+ */
 async function execute(job, signal) {
   log.info('Started', job.name);
+  /** @type {Outcome} */
   let outcome;
   try {
     outcome = await runTask(job, signal);

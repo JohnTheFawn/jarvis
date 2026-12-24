@@ -22,6 +22,20 @@ Hack the clock
 Add a PostgreSQL-backed cron scheduler with execution history and retries.
 ```
 
+## JSDoc
+
+Give functions a short summary. Use `@param` for inputs and `@returns` for meaningful results. Explain units, defaults and special cases when the name alone is unclear.
+
+Keep inferred types for exported Zod models in a neighboring `types.js`. Use the schema name for the parsed type. Separate files let editors distinguish type imports from CommonJS runtime exports.
+
+```js
+/** @import { z } from 'zod' */
+/** @import * as models from './models' */
+/** @typedef {z.infer<typeof models.YouTubeBookmark>} YouTubeBookmark */
+```
+
+Consumers use `/** @import { YouTubeBookmark } from './types' */` for annotations. If the same file also requires the schema, use `/** @import * as Types from './types' */` and refer to `Types.YouTubeBookmark` in JSDoc.
+
 ## Validation and time
 
 Use [validate](../middleware/validate.js) for request bodies. It replaces `req.body` with parsed data or returns HTTP 400 with an error code and Zod issues. Validate JSON responses with `.parse()` before sending. Invalid server output should produce a generic 500.

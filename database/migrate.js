@@ -4,6 +4,11 @@ const db = require('./index');
 const { createLogger } = require('../logger');
 const log = createLogger('Database', 'magenta');
 
+/**
+ * Apply pending SQL files in order.
+ * @param {string} [directory] - Migration folder
+ * @returns {Promise<void>}
+ */
 async function migrate(directory = path.join(__dirname, 'migrations')) {
   const files = fs.readdirSync(directory).filter(file => file.endsWith('.sql')).sort();
   const client = await db.connect();

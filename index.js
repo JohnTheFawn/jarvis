@@ -9,6 +9,7 @@ app.use('/api', require('./api'));
 app.get('/', (req, res) => res.redirect('/scheduler/'));
 app.use(express.static(require('node:path').join(__dirname, 'public')));
 
+/** Map invalid JSON and unexpected errors to HTTP responses. */
 app.use((error, req, res, next) => {
   if (error.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'INVALID_JSON' });

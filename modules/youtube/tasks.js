@@ -7,6 +7,16 @@ const maxAttempts = 3;
 
 // The scheduler lease is also the download's ownership token. A new run
 // can recover a row left behind by a crashed or forcibly stopped thread.
+/** @import { DownloadProfile, YouTubeBookmarkResponse } from './types' */
+/** @typedef {Pick<YouTubeBookmarkResponse, 'video_id'|'download_profile'|'download_attempts'>} ClaimedBookmark */
+/** @typedef {{lock_token: string, signal?: AbortSignal, parameters?: {profile?: DownloadProfile}}} DownloadContext */
+
+/**
+ * Recover expired claims and take the oldest eligible bookmark.
+ * @param {string} token - Scheduler lease
+ * @param {DownloadProfile} [profile] - Optional filter
+ * @returns {Promise<ClaimedBookmark|undefined>}
+ */
 async function claimBookmark(token, profile) {
   await db.query(`
     UPDATE youtube_bookmarks SET download_token = NULL, updated_at = NOW(),
@@ -35,6 +45,12 @@ async function claimBookmark(token, profile) {
   return rows[0];
 }
 
+/**
+ * Process one bookmark under the scheduler lease.
+ * @param {DownloadContext} context - Run settings
+ * @param {typeof download} [fetchFile] - Download implementation
+ * @returns {Promise<{processed: number, video_id?: string, download_profile?: DownloadProfile}>}
+ */
 async function processDownloads({ lock_token, signal, parameters = {} }, fetchFile = download) {
   signal?.throwIfAborted();
   const item = await claimBookmark(lock_token, parameters.profile);

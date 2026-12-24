@@ -10,13 +10,34 @@ test('widget saves a single video with the selected profile', async () => {
   let refresh;
   let reset;
   const document = {
+    /** Simulate a missing widget. */
     getElementById: () => null,
+    /** Simulate an empty player list. */
     querySelectorAll: () => [],
-    head: { append() {} },
-    body: { append() {} },
+    head: {
+      /** Ignore inserted nodes. */
+      append() {},
+    },
+    body: {
+      /** Ignore inserted nodes. */
+      append() {},
+    },
+    /**
+     * Capture widget buttons.
+     * @param {string} tag - Element name
+     */
     createElement(tag) {
       const element = {
-        dataset: {}, append() {}, setAttribute() {},
+        dataset: {},
+        /** Ignore inserted nodes. */
+        append() {},
+        /** Ignore attributes. */
+        setAttribute() {},
+        /**
+         * Store the event callback.
+         * @param {string} event - Event name
+         * @param {Function} handler - Test callback
+         */
         addEventListener(event, handler) { this[event] = handler; },
       };
       if (tag === 'button') buttons.push(element);
@@ -30,11 +51,27 @@ test('widget saves a single video with the selected profile', async () => {
   };
   const script = fs.readFileSync(require.resolve('../modules/youtube/quick-bookmark.user.js'), 'utf8');
   vm.runInNewContext(script, {
-    document, location, URL, window: { addEventListener() {} },
+    document, location, URL, window: {
+      /** Ignore navigation. */
+      addEventListener() {},
+    },
     unsafeWindow: { document, ytInitialPlayerResponse: player },
+    /**
+     * Capture the outgoing request.
+     * @param {object} request - Request options
+     */
     GM_xmlhttpRequest: request => requests.push(request),
+    /**
+     * Capture the refresh callback.
+     * @param {Function} callback
+     */
     setInterval(callback) { refresh = callback; },
+    /**
+     * Capture the reset callback.
+     * @param {Function} callback
+     */
     setTimeout(callback) { reset = callback; },
+    /** Ignore timer cancellation. */
     clearTimeout() {},
   });
 

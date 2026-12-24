@@ -1,6 +1,10 @@
 const { parentPort, workerData } = require('node:worker_threads');
 const { handlers } = require('./registry');
 
+/**
+ * Validate handler options and post the JSON result.
+ * @returns {Promise<void>}
+ */
 async function run() {
   const { handler, parameters } = handlers.get(workerData.handler);
   const controller = new AbortController();

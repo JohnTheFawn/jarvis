@@ -1,3 +1,9 @@
+/**
+ * Restrict dashboard requests to the local origin.
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ */
 module.exports = function local(req, res, next) {
   res.set('Cache-Control', 'no-store');
   const host = req.get('host');

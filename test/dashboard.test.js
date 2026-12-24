@@ -50,6 +50,15 @@ test('dashboard API and existing schedule upgrade', async t => {
     assert.equal(response.status, 200, asset);
     assert.ok((await response.text()).length > 0);
   }
+  /**
+   * Send a scheduler request and verify its response.
+   * @param {string} route - Endpoint suffix
+   * @param {string} [method] - HTTP verb
+   * @param {object} [body] - JSON payload
+   * @param {number} [expected=200] - Expected status
+   * @param {object} [headers] - Extra headers
+   * @returns {Promise<any>} Parsed JSON.
+   */
   const request = async (route, method = 'GET', body, expected = 200, headers = {}) => {
     const response = await fetch(base + '/api/scheduler' + route, {
       method, headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),

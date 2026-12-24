@@ -35,8 +35,11 @@ test('scheduler coordination in PostgreSQL', async t => {
     }
   });
   await migrate();
+  /** Read the test schedule. */
   const job = async () => (await db.query('SELECT * FROM scheduled_jobs WHERE name = $1', [name])).rows[0];
+  /** Read executions in insertion order. */
   const history = async () => (await db.query('SELECT * FROM scheduled_job_runs ORDER BY id')).rows;
+  /** Move the test schedule into the past. */
   const due = () => db.query("UPDATE scheduled_jobs SET next_run_at = NOW() - INTERVAL '2 hours' WHERE name = $1", [name]);
 
   await t.test('lookahead reads without reserving or starting a future job', async () => {

@@ -5,6 +5,14 @@ const store = require('./database');
 const execute = require('./execute');
 const log = createLogger('Scheduler', 'green');
 
+/** @import { Settings } from './types' */
+/** @import { NextJob } from './database' */
+
+/**
+ * Start polling and return the shutdown function.
+ * @param {Settings} settings - Polling and concurrency limits
+ * @returns {() => Promise<void>}
+ */
 function startWorker(settings) {
   const seconds = settings.SCHEDULER_POLL_INTERVAL_SECONDS;
   const interval = seconds * 1000;
@@ -16,6 +24,10 @@ function startWorker(settings) {
   let pollTimer;
   let polling;
 
+  /**
+   * Set a timer within the current polling window.
+   * @param {NextJob} job
+   */
   function schedule(job) {
     if (controller.signal.aborted || active.has(job.name)) return;
     const delay = Date.parse(job.next_run_at) - Date.now();
@@ -25,6 +37,7 @@ function startWorker(settings) {
     clearTimeout(existing?.timer);
     const entry = { time: job.next_run_at };
     // A timer can wake slightly early. Do not lose the job until the next poll.
+    /** Recheck the due time before dispatch. */
     function wake() {
       const remaining = Date.parse(entry.time) - Date.now();
       if (remaining > 0) entry.timer = setTimeout(wake, Math.min(interval, remaining));
@@ -34,6 +47,7 @@ function startWorker(settings) {
     timers.set(job.name, entry);
   }
 
+  /** Start due jobs up to the concurrency limit. */
   function dispatch() {
     if (controller.signal.aborted) return;
     for (const [name, entry] of timers) {
@@ -47,6 +61,11 @@ function startWorker(settings) {
     }
   }
 
+  /**
+   * Claim a job and schedule its next run.
+   * @param {string} name - Job name
+   * @returns {Promise<void>}
+   */
   async function run(name) {
     let next;
     try {
@@ -61,6 +80,10 @@ function startWorker(settings) {
     }
   }
 
+  /**
+   * Load due jobs and dispatch available work.
+   * @returns {Promise<void>}
+   */
   async function poll() {
     try {
       const jobs = await store.upcoming([...handlers.keys()], seconds);
@@ -71,6 +94,10 @@ function startWorker(settings) {
     }
   }
 
+  /**
+   * Keep polls spaced without overlapping.
+   * @returns {Promise<void>}
+   */
   async function tick() {
     const started = Date.now();
     polling = poll();
@@ -82,6 +109,10 @@ function startWorker(settings) {
 
   log.info('Polling every', seconds, 'seconds');
   tick();
+  /**
+   * Cancel timers and wait for active runs.
+   * @returns {Promise<void>}
+   */
   return async function stop() {
     controller.abort();
     clearTimeout(pollTimer);

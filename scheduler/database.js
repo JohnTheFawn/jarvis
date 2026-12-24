@@ -4,6 +4,19 @@ const { nextRun, Schedule } = require('./models');
 
 const leaseSeconds = 30;
 
+/** @import { RunStatus } from './types' */
+/** @typedef {{name: string, next_run_at: string, enabled?: boolean}} NextJob */
+/** @typedef {import('./types').Schedule & {
+ *   id: number, run_id: string, manual: boolean, claimed_at: string, next_run_at: string,
+ *   locked_by: string, lock_token: string
+ * }} ClaimedJob */
+
+/**
+ * Commit the callback or roll back on failure.
+ * @template T
+ * @param {(client: import('pg').PoolClient) => Promise<T>} action - Database work
+ * @returns {Promise<T>}
+ */
 async function transaction(action) {
   const client = await db.connect();
   try {
@@ -19,6 +32,12 @@ async function transaction(action) {
   }
 }
 
+/**
+ * Find available jobs due within the polling window.
+ * @param {string[]} handlerNames - Registered handlers
+ * @param {number} seconds - Lookahead
+ * @returns {Promise<NextJob[]>}
+ */
 async function upcoming(handlerNames, seconds) {
   const { rows } = await db.query(`
     SELECT name, next_run_at FROM scheduled_jobs
@@ -30,6 +49,13 @@ async function upcoming(handlerNames, seconds) {
   return rows;
 }
 
+/**
+ * Lease a job and open its run record.
+ * @param {string|number} key - Job name or ID
+ * @param {string} workerId - Lease owner
+ * @param {boolean} [manual=false] - Ignore due time
+ * @returns {Promise<ClaimedJob|null>} Null when unavailable.
+ */
 function claim(key, workerId, manual = false) {
   return transaction(async client => {
     const { rows: [job] } = await client.query(`
@@ -63,6 +89,11 @@ function claim(key, workerId, manual = false) {
   });
 }
 
+/**
+ * Extend an active lease.
+ * @param {ClaimedJob} job
+ * @returns {Promise<boolean>} Whether the lease was renewed.
+ */
 async function renew(job) {
   const result = await db.query(`
     UPDATE scheduled_jobs SET locked_until = NOW() + $3 * INTERVAL '1 second', updated_at = NOW()
@@ -71,6 +102,14 @@ async function renew(job) {
   return result.rowCount === 1;
 }
 
+/**
+ * Record the outcome and release the lease.
+ * @param {ClaimedJob} job
+ * @param {RunStatus} status
+ * @param {unknown} [result] - Handler output
+ * @param {string|null} [error] - Failure message
+ * @returns {Promise<NextJob|null>} Null after lease loss.
+ */
 function finish(job, status, result = null, error = null) {
   return transaction(async client => {
     const { rows: [current] } = await client.query(`

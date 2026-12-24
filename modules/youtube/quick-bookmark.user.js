@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Quick Bookmark
 // @namespace    local.youtube.quickbookmark
-// @version      1.2.0
+// @version      1.2.1
 // @description  Bookmark a single YouTube video in Jarvis with an audio or video profile.
 // @match        *://*.youtube.com/*
 // @noframes
@@ -60,6 +60,15 @@
     }
     document.body.append(host);
 
+    /** @import { DownloadProfile, YouTubeBookmark } from './types' */
+    /** @typedef {{videoDetails: Record<string, any>, microformat?: Record<string, any>}} PlayerResponse */
+    /** @typedef {Omit<YouTubeBookmark, 'title'> & {title: string|null}} WidgetBookmark */
+
+    /**
+     * Extract a supported video ID.
+     * @param {URL} url - Current page
+     * @returns {string|null|undefined}
+     */
     function currentId(url) {
         const path = url.pathname;
         const id = path === '/watch' ? url.searchParams.get('v')
@@ -67,12 +76,23 @@
         return /^[\w-]{11}$/.test(id || '') ? id : null;
     }
 
+    /**
+     * Read player data safely.
+     * @template T
+     * @param {() => T} getter - Player lookup
+     * @returns {T|null}
+     */
     function read(getter) {
         try { return getter(); } catch { return null; }
     }
 
     // YouTube can retain player data from a previous page.
     // Accept only a response tied to the video in the current URL.
+    /**
+     * Find player data for the current video.
+     * @param {string} id - Video ID
+     * @returns {PlayerResponse|null}
+     */
     function findResponse(id) {
         const page = unsafeWindow;
         for (const player of page.document.querySelectorAll(
@@ -85,6 +105,14 @@
         return initial?.videoDetails?.videoId === id ? initial : null;
     }
 
+    /**
+     * Build the widget payload.
+     * @param {URL} url - Current page
+     * @param {string} id - Video ID
+     * @param {PlayerResponse} response - Player data
+     * @param {DownloadProfile} profile
+     * @returns {WidgetBookmark}
+     */
     function bookmark(url, id, response, profile) {
         const video = response.videoDetails;
         const meta = response.microformat?.playerMicroformatRenderer;
@@ -115,6 +143,11 @@
         };
     }
 
+    /**
+     * Submit a bookmark to Jarvis.
+     * @param {WidgetBookmark} payload
+     * @returns {Promise<'exists'|'ok'>}
+     */
     function send(payload) {
         return new Promise((resolve, reject) => {
             GM_xmlhttpRequest({
@@ -124,6 +157,7 @@
                 headers: {'Content-Type': 'application/json'},
                 data: JSON.stringify(payload),
                 timeout: CONFIG.timeout,
+                /** Interpret the bookmark response. */
                 onload: r => {
                     if (r.status === 409) resolve('exists');
                     else if (r.status >= 200 && r.status < 300) resolve('ok');
@@ -132,8 +166,11 @@
                         reject(new Error(issue ? issue.path.join('.') + ': ' + issue.message : 'HTTP ' + r.status));
                     }
                 },
+                /** Report a request timeout. */
                 ontimeout: () => reject(new Error('Bookmark request timed out')),
+                /** Report connection failure. */
                 onerror: () => reject(new Error('Could not reach bookmark service')),
+                /** Report cancellation. */
                 onabort: () => reject(new Error('Bookmark request cancelled'))
             });
         });
@@ -141,6 +178,12 @@
 
     const labels = {video:'Video', audio:'Audio', busy:'Saving…', ok:'✓ Saved', exists:'✓ Exists', error:'✕ Failed'};
     let activeId, revision = 0, resetTimer;
+    /**
+     * Update both profile buttons.
+     * @param {string} state - Widget state
+     * @param {string|null} [hint] - Tooltip
+     * @param {DownloadProfile} [selected] - Active button
+     */
     function display(state, hint, selected) {
         host.dataset.state = state;
         for (const [profile, button] of buttons) {
@@ -151,6 +194,7 @@
             button.title = hint || labels[state] || 'Bookmark as ' + profile;
         }
     }
+    /** Sync the buttons with YouTube navigation. */
     function refresh() {
         const id = currentId(new URL(location.href));
         if (id !== activeId) {
@@ -167,6 +211,11 @@
     }
 
 
+    /**
+     * Save the current video and display the outcome.
+     * @param {DownloadProfile} profile
+     * @returns {Promise<void>}
+     */
     async function save(profile) {
         refresh();
         if (host.dataset.state !== 'ready') return;

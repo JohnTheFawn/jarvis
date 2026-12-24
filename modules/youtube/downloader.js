@@ -8,6 +8,15 @@ const profiles = {
   audio: ['-f', 'ba/b', '-x'],
 };
 
+/** @import { YouTubeBookmark } from './types' */
+/** @typedef {Pick<YouTubeBookmark, 'video_id'|'download_profile'> & {url?: string}} DownloadTarget */
+/** @typedef {{executable: string, args: string[], directory: string, id: string}} DownloadCommand */
+
+/**
+ * Build a single-video yt-dlp command.
+ * @param {DownloadTarget} bookmark
+ * @returns {DownloadCommand}
+ */
 function commandFor({ video_id, download_profile }) {
   if (!/^[\w-]{11}$/.test(video_id)) throw new Error('Invalid YouTube video ID');
   const directory = downloadDirectory(download_profile);
@@ -28,6 +37,12 @@ function commandFor({ video_id, download_profile }) {
 }
 
 // FFmpeg can be busy merging or remuxing without printing progress.
+/**
+ * Capture file sizes and modification times.
+ * @param {string} directory - Output folder
+ * @param {string} id - Video ID
+ * @returns {Promise<string>} Serialized file state.
+ */
 async function fileSnapshot(directory, id) {
   const names = (await fs.readdir(directory)).filter(name => name.includes('[' + id + ']')).sort();
   const files = await Promise.all(names.map(async name => {
@@ -42,6 +57,12 @@ async function fileSnapshot(directory, id) {
   return JSON.stringify(files);
 }
 
+/**
+ * Run yt-dlp and stop stalled downloads.
+ * @param {DownloadCommand} command
+ * @param {AbortSignal} [signal] - Cancellation signal
+ * @returns {Promise<string|undefined>} Last output line.
+ */
 function runCommand({ executable, args, directory, id }, signal) {
   signal?.throwIfAborted();
   const idle = Number(process.env.YOUTUBE_IDLE_TIMEOUT_SECONDS || 900);
@@ -60,6 +81,10 @@ function runCommand({ executable, args, directory, id }, signal) {
     let snapshot = '[]';
     let timedOut = false;
     let lastActivity = Date.now();
+    /**
+     * Track changes in downloaded bytes.
+     * @param {string} chunk - Process output
+     */
     function progress(chunk) {
       for (const [, bytes] of chunk.matchAll(/jarvis-bytes=(\d+)/g)) {
         if (bytes !== lastBytes) {
@@ -96,6 +121,7 @@ function runCommand({ executable, args, directory, id }, signal) {
       }
     }, Math.min(30000, idle * 500));
 
+    /** Stop the downloader and its child processes. */
     function stop() {
       if (!child.pid || child.exitCode !== null) return;
       if (process.platform === 'win32') {
@@ -122,6 +148,12 @@ function runCommand({ executable, args, directory, id }, signal) {
   });
 }
 
+/**
+ * Download and verify a media file.
+ * @param {DownloadTarget} bookmark
+ * @param {AbortSignal} [signal] - Cancellation signal
+ * @returns {Promise<string>} Saved path.
+ */
 async function download(bookmark, signal) {
   const command = commandFor(bookmark);
   await fs.mkdir(command.directory, { recursive: true });

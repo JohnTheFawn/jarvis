@@ -10,8 +10,11 @@ const execute = require('./execute');
 
 const log = createLogger('Scheduler', 'green');
 const router = express.Router();
+/** @typedef {z.infer<typeof jobId>} jobId */
 const jobId = z.coerce.number().int().positive().max(2147483647);
+/** @typedef {z.infer<typeof runId>} runId */
 const runId = z.string().regex(/^[1-9]\d{0,18}$/).refine(id => BigInt(id) <= 9223372036854775807n);
+/** @typedef {z.infer<typeof filters>} filters */
 const filters = z.strictObject({
   job_id: jobId.optional(),
   status: RunStatus.optional(),
@@ -24,16 +27,33 @@ const filters = z.strictObject({
 });
 const running = new Map();
 
+/**
+ * Raise a request validation error.
+ * @param {Array<{path: PropertyKey[], message: string}>} issues - Validation failures
+ * @returns {never}
+ */
 function invalid(issues) {
   throw Object.assign(new Error('Invalid request'), { issues });
 }
 
+/**
+ * Validate request data or raise a client error.
+ * @template {z.ZodType} T
+ * @param {T} schema - Request model
+ * @param {unknown} data - Raw input
+ * @returns {z.infer<T>}
+ */
 function parse(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) invalid(result.error.issues);
   return result.data;
 }
 
+/**
+ * Validate cron timing and preview upcoming runs.
+ * @param {import('./types').Timing} job
+ * @returns {import('./models').SchedulePreview}
+ */
 function describe(job) {
   try {
     return preview(job);
@@ -44,36 +64,45 @@ function describe(job) {
 
 router.use(require('../middleware/local'));
 
+/** Validate the job ID. */
 router.param('id', (req, res, next, value) => {
   req.jobId = parse(jobId, value);
   next();
 });
 
+/** List registered handlers and their options. */
 router.get('/handlers', (req, res) => {
   res.json(Array.from(handlers.values(), ({ name, description, parameters }) => ({
     name, description, parameters: z.toJSONSchema(parameters),
   })));
 });
+/** Preview the next five cron occurrences. */
 router.post('/preview', (req, res) => res.json(describe(parse(Timing, req.body))));
+/** Return scheduler counts. */
 router.get('/stats', async (req, res) => res.json(await dashboard.stats()));
+/** List jobs with their latest outcomes. */
 router.get('/jobs', async (req, res) => res.json(await dashboard.jobs()));
+/** Include a cron preview for one job. */
 router.get('/jobs/:id', async (req, res) => {
   const [job] = await dashboard.jobs(req.jobId);
   if (!job) return res.status(404).json({ error: 'JOB_NOT_FOUND' });
   res.json({ ...job, ...describe(job) });
 });
 
+/** Filter execution history. */
 router.get(['/runs', '/jobs/:id/runs'], async (req, res) => {
   const filter = parse(filters, req.query);
   if (req.jobId) filter.job_id = req.jobId;
   res.json(await dashboard.runs(filter));
 });
+/** Read one execution result. */
 router.get('/runs/:runId', async (req, res) => {
   const run = await dashboard.run(parse(runId, req.params.runId));
   if (!run) return res.status(404).json({ error: 'RUN_NOT_FOUND' });
   res.json(run);
 });
 
+/** Create a validated schedule. */
 router.post('/jobs', async (req, res) => {
   const job = parse(Schedule, parse(CreateJob, req.body));
   const next = describe(job).occurrences[0];
@@ -89,6 +118,13 @@ router.post('/jobs', async (req, res) => {
   res.status(201).json(saved);
 });
 
+/**
+ * Apply validated job changes under a row lock.
+ * @param {import('express').Request & {jobId: number}} req
+ * @param {import('express').Response} res
+ * @param {import('./types').UpdateJob} changes - Requested fields
+ * @returns {Promise<void>}
+ */
 async function update(req, res, changes) {
   const result = await transaction(async client => {
     const { rows: [current] } = await client.query(
@@ -116,10 +152,14 @@ async function update(req, res, changes) {
   res.status(result.status).json(result.body);
 }
 
+/** Apply partial job settings. */
 router.patch('/jobs/:id', (req, res) => update(req, res, parse(UpdateJob, req.body)));
+/** Resume scheduling. */
 router.post('/jobs/:id/enable', (req, res) => update(req, res, { enabled: true }));
+/** Pause scheduling. */
 router.post('/jobs/:id/disable', (req, res) => update(req, res, { enabled: false }));
 
+/** Start a manual run under a lease. */
 router.post('/jobs/:id/run', async (req, res) => {
   if (running.size >= Settings.parse(process.env).SCHEDULER_MAX_CONCURRENCY) {
     return res.status(429).json({ error: 'MANUAL_RUN_LIMIT' });
@@ -146,11 +186,16 @@ router.post('/jobs/:id/run', async (req, res) => {
   }
 });
 
+/**
+ * Abort manual runs and wait for cleanup.
+ * @returns {Promise<void>}
+ */
 router.stopManualRuns = async () => {
   for (const controller of running.keys()) controller.abort();
   await Promise.allSettled(running.values());
 };
 
+/** Map scheduler errors to HTTP responses. */
 router.use((error, req, res, next) => {
   if (error.issues && !(error instanceof z.ZodError)) {
     return res.status(400).json({ error: 'INVALID_REQUEST', issues: error.issues });

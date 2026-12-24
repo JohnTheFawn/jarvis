@@ -49,8 +49,17 @@ test('PostgreSQL bookmark API and migrations', async t => {
   await once(server, 'listening');
   try {
     const url = `http://127.0.0.1:${server.address().port}/api/youtube/bookmark`;
+    /**
+     * Fetch all test bookmarks.
+     * @returns {Promise<import('../modules/youtube/types').YouTubeBookmarksResponse>}
+     */
     const list = async () => (await fetch(url + 's')).json();
     assert.deepEqual(await list(), []);
+    /**
+     * Submit a test payload.
+     * @param {object} body - Candidate bookmark
+     * @returns {Promise<Response>}
+     */
     const post = body => fetch(url, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     });
@@ -74,6 +83,7 @@ test('PostgreSQL bookmark API and migrations', async t => {
     assert.equal(error, 'INVALID_BOOKMARK');
     assert.deepEqual(issues.map(issue => issue.path), [['channel', 'url'], ['duration']]);
     assert.equal((await post(bookmark)).status, 201);
+    /** Read the first stored bookmark. */
     const read = async () => (await db.query('SELECT * FROM youtube_bookmarks')).rows[0];
     const row = await read();
     const { channel_name, channel_id, channel_url, tags, download_token, ...fields } = row;
@@ -114,6 +124,11 @@ test('PostgreSQL bookmark API and migrations', async t => {
 
     const api = url.slice(0, -'bookmark'.length);
     const item = url + 's/' + second.video_id;
+    /**
+     * Fetch a library page.
+     * @param {string} query - Query string
+     * @returns {Promise<import('../modules/youtube/types').LibraryPage>}
+     */
     const page = async query => (await fetch(api + 'library?' + query)).json();
     assert.deepEqual(await page('limit=1'), { total: 2, items: [saved] });
     assert.equal((await page('offset=1&limit=1')).items[0].video_id, bookmark.video_id);
@@ -126,16 +141,33 @@ test('PostgreSQL bookmark API and migrations', async t => {
     assert.deepEqual(await (await fetch(api + 'stats')).json(),
       { total: 2, pending: 1, downloading: 0, failed: 0, completed: 1 });
     assert.deepEqual(await (await fetch(item)).json(), saved);
+    /**
+     * Request a profile change.
+     * @param {string} download_profile - Candidate profile
+     * @returns {Promise<Response>}
+     */
     const patch = download_profile => fetch(item, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ download_profile }),
     });
+    /**
+     * Retry the test bookmark.
+     * @returns {Promise<Response>}
+     */
     const retry = () => fetch(item + '/retry', { method: 'POST' });
+    /**
+     * Delete the test bookmark.
+     * @returns {Promise<Response>}
+     */
     const remove = () => fetch(item, { method: 'DELETE' });
     assert.equal((await patch('playlist')).status, 400);
     assert.equal((await (await patch('audio')).json()).download_profile, 'audio');
     assert.equal((await retry()).status, 409);
     assert.equal((await fetch(item, { method: 'DELETE', headers: { Origin: 'https://example.org' } })).status, 403);
+    /**
+     * Simulate a download state.
+     * @param {string} status - Fixture status
+     */
     const setStatus = status => db.query(`
       UPDATE youtube_bookmarks SET download_status=$1, download_attempts=3,
         download_error='The Gibson ate the cookies', retry_at=NOW() WHERE video_id=$2

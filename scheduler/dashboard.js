@@ -3,6 +3,17 @@ const db = require('../database');
 const { handlers } = require('./registry');
 const { Job, Run } = require('./models');
 
+/** @import * as Types from './types' */
+/** @typedef {{items: Types.Run[], limit: number, offset: number, has_more: boolean}} RunPage */
+/** @typedef {Pick<Types.Job, 'enabled'|'handler'|'locked_until'|'retry_count'|'last_status'> & {
+ *   active: boolean, due: boolean
+ * }} JobStateRow */
+
+/**
+ * Choose the job's dashboard status.
+ * @param {JobStateRow} row - Job and lease flags
+ * @returns {Types.Job['state']}
+ */
 function state(row) {
   if (row.active) return 'running';
   if (!row.enabled) return 'disabled';
@@ -14,6 +25,12 @@ function state(row) {
   return 'idle';
 }
 
+/**
+ * Load job summaries with the latest outcome.
+ * @param {number} [id] - Optional job ID
+ * @param {import('pg').Pool|import('pg').PoolClient} [client] - Query connection
+ * @returns {Promise<Types.Job[]>}
+ */
 async function jobs(id, client = db) {
   const { rows } = await client.query(`
     SELECT j.*, j.locked_until > NOW() AS active, j.next_run_at <= NOW() AS due,
@@ -31,6 +48,10 @@ async function jobs(id, client = db) {
   }));
 }
 
+/**
+ * Count jobs and outcomes over the last day.
+ * @returns {Promise<Record<string, number|string>>}
+ */
 async function stats() {
   const { rows: [counts] } = await db.query(`
     SELECT COUNT(*)::int AS total_jobs, COUNT(*) FILTER (WHERE enabled)::int AS enabled_jobs,
@@ -45,6 +66,11 @@ async function stats() {
   return counts;
 }
 
+/**
+ * Page through matching executions.
+ * @param {import('./routes').filters} filter - Validated filters
+ * @returns {Promise<RunPage>}
+ */
 async function runs(filter) {
   const { job_id, status, manual, worker_id, from, to, limit, offset } = filter;
   const { rows } = await db.query(`
@@ -62,6 +88,11 @@ async function runs(filter) {
   return { items: rows.slice(0, limit).map(row => Run.parse(row)), limit, offset, has_more: rows.length > limit };
 }
 
+/**
+ * Look up one execution with its result.
+ * @param {string} id - Run ID
+ * @returns {Promise<Types.Run|undefined>}
+ */
 async function run(id) {
   const { rows: [row] } = await db.query(`
     SELECT r.*, j.name AS job_name FROM scheduled_job_runs r

@@ -4,6 +4,7 @@ const cronstrue = require('cronstrue');
 const { handlers } = require('./registry');
 const { Timestamps, UtcDateTime } = require('../models/common');
 
+/** @typedef {z.infer<typeof timezone>} timezone */
 const timezone = z.string().max(100).refine(zone => {
   try {
     new Intl.DateTimeFormat('en', { timeZone: zone });
@@ -23,6 +24,7 @@ const Timing = z.strictObject({
   timezone,
 });
 
+/** @typedef {z.infer<typeof Fields>} Fields */
 const Fields = Timing.extend({
   name: z.string().trim().min(1).max(160),
   description: z.string().max(2000),
@@ -56,12 +58,26 @@ const Schedule = Fields.strip().superRefine((job, ctx) => {
   }
 });
 
+/** @import { Timing } from './types' */
+/** @typedef {{cron_description: string, occurrences: string[]}} SchedulePreview */
+
+/**
+ * Find the next cron occurrence.
+ * @param {Timing} job - Cron and time zone
+ * @param {Date|string} [after] - Exclusive starting point
+ * @returns {Date}
+ */
 function nextRun(job, after = new Date()) {
   return CronExpressionParser.parse(job.cron, {
     currentDate: after, tz: job.timezone,
   }).next().toDate();
 }
 
+/**
+ * Describe a schedule and its next five runs.
+ * @param {Timing} job
+ * @returns {SchedulePreview}
+ */
 function preview(job) {
   const interval = CronExpressionParser.parse(job.cron, { tz: job.timezone });
   return {
