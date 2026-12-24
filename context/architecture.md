@@ -2,6 +2,8 @@
 
 The development environment uses Node.js 24 on Windows 11. Run commands from the project root. Use `npm.cmd` in PowerShell if script execution policy blocks `npm`.
 
+Use LF for text files and CRLF for Windows `.bat` and `.cmd` scripts. [Git attributes](../.gitattributes) and [EditorConfig](../.editorconfig) keep checkouts and editor saves consistent across operating systems.
+
 ## Startup
 
 1. Loading `index.js` creates the Express app and configures the [PostgreSQL pool](database.md).
