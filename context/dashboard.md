@@ -25,6 +25,7 @@ Use 1px rules, small corner radii, restrained shadows and generous contrast. Pai
 
 ## Page structure
 
+- The YouTube bookmark dialog uses up to 1000px. At viewport widths of 800px and above, show the thumbnail and links beside the metadata, with the description and errors spanning both columns.
 - Serve vanilla HTML, CSS and JavaScript from URL-shaped directories such as `public/scheduler/index.html`. Keep page code together until separation improves readability. Share common styles through CSS variables. Favor native tables, forms, dialogs and details with minimal markup.
 - Show active and total job counts, completed and failed runs over 24 hours, a job table, and recent executions. Label the time window. Show local times with UTC details and display the configured schedule timezone.
 - Open job details for the next five cron occurrences, retry policy and recent history. Let users select a registered handler, edit validated options and preview their cron expression. Support creating, editing, enabling, disabling and manually triggering jobs.
